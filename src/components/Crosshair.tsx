@@ -1,0 +1,21 @@
+interface Props {
+  active: boolean
+}
+
+/** Center dot + tick marks; amber when something interactable is targeted. */
+export default function Crosshair({ active }: Props) {
+  const color = active ? '#f5b942' : 'rgba(241,236,227,0.75)'
+  return (
+    <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+        <circle cx="13" cy="13" r="1.6" fill={color} />
+        <g stroke={color} strokeWidth="1.5" strokeLinecap="round">
+          <line x1="13" y1="3" x2="13" y2="7" />
+          <line x1="13" y1="19" x2="13" y2="23" />
+          <line x1="3" y1="13" x2="7" y2="13" />
+          <line x1="19" y1="13" x2="23" y2="13" />
+        </g>
+      </svg>
+    </div>
+  )
+}

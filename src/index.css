@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-warung-bg: #0b0f0c;
+  --color-warung-panel: #17130f;
+  --color-warung-amber: #f5b942;
+  --color-warung-red: #b5423a;
+  --color-warung-green: #2f6b4f;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: var(--color-warung-bg);
+  color: #f1ece3;
+  overscroll-behavior: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+
+@keyframes warung-pulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
