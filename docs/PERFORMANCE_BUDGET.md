@@ -62,6 +62,22 @@ Record only real numbers here, with how they were obtained.
 | Desktop FPS | **not verified** | needs a real browser on a GPU |
 | Mobile FPS | **not verified** | needs a real device |
 
+### 2026-12-12 polish pass (dithering, street, lighting, fan)
+
+| Item | Value | How |
+|---|---|---|
+| Scene meshes | 134 (17 InstancedMesh) | scene traversal |
+| Scene triangles | 2,702 total | geometry index counts x instances |
+| Draw calls (spawn view) | **47** | `renderer.info.render.calls` |
+| Triangles drawn (spawn view) | 938 | `renderer.info.render.triangles` |
+| Unique materials / geometries | 64 / 28 | scene traversal |
+| Lights | 5 (1 hemisphere + 4 point) | scene traversal |
+| Shader programs | 7 | `renderer.info.programs.length` |
+| Post-process | 1 fullscreen quad (dither + quantise + vignette) into a render target | `DitherPass` |
+| Ceiling fan | 1 animated object (rotation only) | `animations` |
+| Desktop FPS | **not verified** | needs a real browser on a GPU |
+| Mobile FPS | **not verified** | needs a real device |
+
 > The scene is far inside budget (43 of 80 draw calls, ~2k of 60k triangles),
 > so there is plenty of room for denser shelves and more props. FPS cannot be
 > measured on the headless VPS (software rendering, hidden page throttles

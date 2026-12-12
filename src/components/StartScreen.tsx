@@ -8,11 +8,11 @@ interface Props {
 export default function StartScreen({ touch, locked, onStart }: Props) {
   if (locked) return null
   return (
-    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]">
-      <div className="w-full max-w-md rounded-2xl border border-white/15 bg-warung-panel/95 p-6 shadow-2xl">
+    <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-4">
+      <div className="w-full max-w-md rounded-lg border border-white/15 bg-warung-panel/95 p-6 shadow-2xl">
         <div className="flex items-baseline gap-3">
           <h1 className="text-2xl font-black tracking-tight text-neutral-50">WARUNG 24</h1>
-          <span className="rounded bg-warung-red px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-white">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-warung-red">
             Prototipe
           </span>
         </div>
@@ -40,7 +40,7 @@ export default function StartScreen({ touch, locked, onStart }: Props) {
 
         <button
           onClick={onStart}
-          className="mt-5 w-full rounded-lg bg-warung-amber px-4 py-2.5 text-sm font-bold text-black transition hover:bg-amber-300 active:scale-[0.99]"
+          className="mt-5 w-full rounded-md bg-warung-amber px-4 py-2.5 text-sm font-bold text-black transition hover:bg-amber-300 active:scale-[0.99]"
         >
           {touch ? 'Mulai' : 'Klik untuk mulai'}
         </button>
@@ -54,8 +54,8 @@ export default function StartScreen({ touch, locked, onStart }: Props) {
 
 function Key({ label, hint }: { label: string; hint: string }) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-white/10 bg-black/25 px-2 py-1.5">
-      <span className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-neutral-100">
+    <div className="flex items-center gap-2 rounded border border-white/10 bg-black/25 px-2 py-1.5">
+      <span className="rounded-sm border border-white/20 bg-white/10 px-1.5 py-0.5 font-mono text-[10px] font-bold text-neutral-100">
         {label}
       </span>
       <span className="text-[11px] text-neutral-400">{hint}</span>

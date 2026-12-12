@@ -9,6 +9,8 @@ import { Player } from './Player'
 import { InteractionSystem, type HitInteractable } from './InteractionSystem'
 import { buildShop } from './world/Shop'
 import { getState, update } from './state'
+import { DitherPass } from './DitherPass'
+import { saveNow } from './state'
 
 export interface Hooks {
   /** Called when the crosshair target changes. */
@@ -47,6 +49,8 @@ export class Game {
   private lastTargetId: string | null = null
   private disposed = false
   private statsTimer = 0
+  private dither: DitherPass
+  private animations: { object: THREE.Object3D; speed: number }[] = []
   resizeHandler = (): void => this.resize()
 
   constructor(options: GameOptions) {
@@ -70,9 +74,12 @@ export class Game {
     this.scene.background = new THREE.Color(0x0b0f0c)
     this.scene.fog = new THREE.Fog(0x0b0f0c, 14, 26)
 
+    this.dither = new DitherPass(1, 1)
+
     const state = getState()
     const shop = buildShop(state.fixtures)
     this.scene.add(shop.group)
+    this.animations = shop.animations
 
     this.input = new Input(canvas)
     this.player = new Player(shop.colliders)
@@ -80,7 +87,6 @@ export class Game {
     this.interaction = new InteractionSystem(shop.interactables)
 
     canvas.addEventListener('click', this.onCanvasClick)
-    canvas.addEventListener('pointerdown', this.onPointerDown)
     document.addEventListener('pointerlockchange', this.onLockChange)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('resize', this.resizeHandler)
@@ -96,19 +102,6 @@ export class Game {
 
   private onCanvasClick = (): void => {
     if (!this.options.isPaused()) this.input.requestPointerLock()
-  }
-
-  private onPointerDown = (e: PointerEvent): void => {
-    if (!this.input.isTouch || this.options.isPaused()) return
-    if (e.pointerType !== 'touch') return
-    const rect = this.renderer.domElement.getBoundingClientRect()
-    const ndc = new THREE.Vector2(
-      ((e.clientX - rect.left) / rect.width) * 2 - 1,
-      -(((e.clientY - rect.top) / rect.height) * 2 - 1),
-    )
-    // Tap-to-look on the right half, tap-to-interact on interactables.
-    const hit = this.interaction.fromNdc(this.camera, ndc)
-    if (hit) this.hooks.onInteract(hit)
   }
 
   private onLockChange = (): void => {
@@ -144,7 +137,6 @@ export class Game {
     if (this.options.isPaused()) return
     const hit = this.interaction.fromCenter(this.camera)
     if (hit) this.hooks.onInteract(hit)
-    else this.input.interactPressed = true
   }
 
   resize(): void {
@@ -152,7 +144,10 @@ export class Game {
     const h = window.innerHeight
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
-    this.renderer.setSize(Math.max(1, Math.floor(w * this.renderScale)), Math.max(1, Math.floor(h * this.renderScale)), false)
+    const bw = Math.max(1, Math.floor(w * this.renderScale))
+    const bh = Math.max(1, Math.floor(h * this.renderScale))
+    this.renderer.setSize(bw, bh, false)
+    this.dither.setSize(bw, bh)
     this.renderer.domElement.style.width = '100%'
     this.renderer.domElement.style.height = '100%'
   }
@@ -195,7 +190,9 @@ export class Game {
     }
 
     this.player.applyToCamera(this.camera)
-    this.renderer.render(this.scene, this.camera)
+    // Cheap world animations (the ceiling fan): rotation only, no allocations.
+    for (const anim of this.animations) anim.object.rotation.y += anim.speed * dt
+    this.dither.render(this.renderer, this.scene, this.camera)
 
     // Crosshair target.
     const hit = this.options.isPaused() ? null : this.interaction.fromCenter(this.camera)
@@ -223,13 +220,15 @@ export class Game {
   dispose(): void {
     this.disposed = true
     cancelAnimationFrame(this.raf)
+    // Flush the last debounced save so closing the tab never loses progress.
+    saveNow()
     this.input.exitPointerLock()
     this.input.dispose()
     this.renderer.domElement.removeEventListener('click', this.onCanvasClick)
-    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown)
     document.removeEventListener('pointerlockchange', this.onLockChange)
     document.removeEventListener('visibilitychange', this.onVisibility)
     window.removeEventListener('resize', this.resizeHandler)
+    this.dither.dispose()
     this.renderer.dispose()
   }
 }

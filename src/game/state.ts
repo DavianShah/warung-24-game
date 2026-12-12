@@ -32,8 +32,8 @@ function defaultState(): GameState {
   for (const f of FIXTURES) {
     const stock: ShelfStock = {}
     for (const pid of f.products) {
-      // Start shelves roughly half full so restocking is meaningful.
-      stock[pid] = Math.floor(f.capacity / 2)
+      // Start shelves ~2/3 full: the shop reads as stocked, restocking still matters.
+      stock[pid] = Math.floor((f.capacity * 2) / 3)
     }
     fixtures[f.id] = stock
   }

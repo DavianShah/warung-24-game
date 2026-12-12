@@ -8,7 +8,6 @@ import DebugOverlay from './components/DebugOverlay'
 import StartScreen from './components/StartScreen'
 import type { HitInteractable } from './game/InteractionSystem'
 import type { Game } from './game/Game'
-import { getState } from './game/state'
 
 export default function App() {
   const [target, setTarget] = useState<HitInteractable | null>(null)
@@ -60,17 +59,10 @@ export default function App() {
         }}
       />
 
-      {/* Retro post-process feel: scanlines + vignette (pure CSS, cheap). */}
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.16] mix-blend-multiply"
-        style={{
-          backgroundImage:
-            'repeating-linear-gradient(0deg, rgba(0,0,0,0.9) 0px, rgba(0,0,0,0.9) 1px, transparent 1px, transparent 3px)',
-        }}
-      />
+      {/* Soft vignette; the dither/colour banding happens in the WebGL pass. */}
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ boxShadow: 'inset 0 0 140px 40px rgba(0,0,0,0.65)' }}
+        style={{ boxShadow: 'inset 0 0 140px 40px rgba(0,0,0,0.6)' }}
       />
 
       {started && <Crosshair active={target !== null} />}
@@ -89,13 +81,10 @@ export default function App() {
 
       {!started && <StartScreen touch={touch} locked={false} onStart={start} />}
       {started && !touch && !locked && !paused && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded-md bg-black/50 px-3 py-1 text-[11px] text-neutral-400">
+        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded bg-black/50 px-3 py-1 text-[11px] text-neutral-400">
           Klik layar untuk menangkap mouse · Esc untuk lepas
         </div>
       )}
-
-      {/* First save happens on load so localStorage is seeded. */}
-      <span className="hidden">{String(getState().version)}</span>
     </div>
   )
 }

@@ -285,3 +285,156 @@ export function posterTexture(key: string, base: string, accent: string): THREE.
     return canvas
   })
 }
+
+/** Aged ceiling: off-white paint, water stains, a hairline crack. */
+export function ceilingTexture(): THREE.CanvasTexture {
+  return cached('ceiling', () => {
+    const size = 128
+    const [canvas, ctx] = makeCanvas(size)
+    ctx.fillStyle = '#d7d2c4'
+    ctx.fillRect(0, 0, size, size)
+    const rand = rng(41)
+    // Water stains: irregular brown rings.
+    for (let i = 0; i < 5; i++) {
+      const x = rand() * size
+      const y = rand() * size
+      const r = 6 + rand() * 18
+      const grd = ctx.createRadialGradient(x, y, 0, x, y, r)
+      grd.addColorStop(0, 'rgba(150,120,70,0.28)')
+      grd.addColorStop(0.7, 'rgba(160,135,85,0.12)')
+      grd.addColorStop(1, 'rgba(160,135,85,0)')
+      ctx.fillStyle = grd
+      ctx.beginPath()
+      ctx.arc(x, y, r, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    // Hairline crack.
+    ctx.strokeStyle = 'rgba(90,80,65,0.35)'
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    ctx.moveTo(20, 0)
+    ctx.lineTo(30, 30)
+    ctx.lineTo(24, 60)
+    ctx.lineTo(38, 100)
+    ctx.stroke()
+    noise(ctx, size, 17, 0.12)
+    return canvas
+  })
+}
+
+/** Asphalt with gravel speckle for the street outside. */
+export function asphaltTexture(): THREE.CanvasTexture {
+  return cached('asphalt', () => {
+    const size = 128
+    const [canvas, ctx] = makeCanvas(size)
+    ctx.fillStyle = '#191b1c'
+    ctx.fillRect(0, 0, size, size)
+    const rand = rng(23)
+    for (let i = 0; i < 900; i++) {
+      const v = Math.floor(30 + rand() * 45)
+      ctx.fillStyle = `rgb(${v},${v},${v - 2})`
+      ctx.fillRect(rand() * size, rand() * size, 1, 1)
+    }
+    return canvas
+  })
+}
+
+/** Warm pool of shop light spilling onto the street (radial gradient). */
+export function streetGlowTexture(): THREE.CanvasTexture {
+  return cached('street-glow', () => {
+    const size = 128
+    const [canvas, ctx] = makeCanvas(size)
+    ctx.clearRect(0, 0, size, size)
+    const grd = ctx.createRadialGradient(size / 2, size * 0.25, 4, size / 2, size * 0.3, size * 0.85)
+    grd.addColorStop(0, 'rgba(255,220,160,0.55)')
+    grd.addColorStop(0.45, 'rgba(220,170,110,0.18)')
+    grd.addColorStop(1, 'rgba(180,140,90,0)')
+    ctx.fillStyle = grd
+    ctx.fillRect(0, 0, size, size)
+    return canvas
+  })
+}
+
+/** Wall clock face. */
+export function clockTexture(): THREE.CanvasTexture {
+  return cached('clock', () => {
+    const size = 64
+    const [canvas, ctx] = makeCanvas(size)
+    ctx.clearRect(0, 0, size, size)
+    ctx.fillStyle = '#f2ecdc'
+    ctx.beginPath()
+    ctx.arc(32, 32, 30, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.strokeStyle = '#3a3630'
+    ctx.lineWidth = 3
+    ctx.stroke()
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      ctx.fillStyle = '#3a3630'
+      ctx.fillRect(32 + Math.sin(a) * 24 - 1, 32 - Math.cos(a) * 24 - 1, 2, 2)
+    }
+    // Hands: 03:10, a late-night hour.
+    ctx.strokeStyle = '#2a2722'
+    ctx.lineWidth = 3
+    ctx.beginPath()
+    ctx.moveTo(32, 32)
+    ctx.lineTo(46, 32)
+    ctx.stroke()
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(32, 32)
+    ctx.lineTo(36, 16)
+    ctx.stroke()
+    ctx.fillStyle = '#b5423a'
+    ctx.beginPath()
+    ctx.arc(32, 32, 2.5, 0, Math.PI * 2)
+    ctx.fill()
+    return canvas
+  })
+}
+
+/** Hand-painted "BUKA 24 JAM" sign, emissive. */
+export function neonSignTexture(): THREE.CanvasTexture {
+  return cached('neon', () => {
+    const w = 128
+    const h = 64
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#2a1210'
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = '#e8574a'
+    ctx.lineWidth = 2
+    ctx.strokeRect(3, 3, w - 6, h - 6)
+    ctx.fillStyle = '#ff8a7a'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 26px monospace'
+    ctx.fillText('BUKA', w / 2, 30)
+    ctx.fillStyle = '#ffd36e'
+    ctx.font = 'bold 24px monospace'
+    ctx.fillText('24 JAM', w / 2, 56)
+    return canvas
+  })
+}
+
+/** Small price tag strip: white paper, red price scribble. */
+export function priceTagTexture(): THREE.CanvasTexture {
+  return cached('price-tag', () => {
+    const w = 32
+    const h = 16
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#f4efdf'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#b5423a'
+    ctx.font = 'bold 9px monospace'
+    ctx.textAlign = 'center'
+    ctx.fillText('3.500', w / 2, 11)
+    ctx.fillStyle = 'rgba(0,0,0,0.2)'
+    ctx.fillRect(0, h - 3, w, 3)
+    return canvas
+  })
+}

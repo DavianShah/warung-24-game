@@ -25,7 +25,9 @@ import {
 import {
   cardboardMaterial,
   ceilingMaterial,
+  clockMaterial,
   counterMaterial,
+  counterTopMaterial,
   curtainMaterial,
   darkMetalMaterial,
   floorMaterial,
@@ -36,9 +38,13 @@ import {
   glassMaterial,
   invisibleMaterial,
   metalMaterial,
+  neonSignMaterial,
   plainMaterial,
+  priceTagMaterial,
   productMaterial,
   signTextureMaterial,
+  asphaltMaterial,
+  streetGlowMaterial,
   wallMaterial,
   woodMaterial,
 } from './materials'
@@ -56,6 +62,8 @@ export interface ShopResult {
   interactables: THREE.Object3D[]
   colliders: THREE.Box3[]
   lights: THREE.Light[]
+  /** Objects animated by the game loop (e.g. the ceiling fan). */
+  animations: { object: THREE.Object3D; speed: number }[]
 }
 
 const W = 5
@@ -98,6 +106,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const colliders: THREE.Box3[] = []
   const pendingColliders: THREE.Object3D[] = []
   const lights: THREE.Light[] = []
+  const animations: { object: THREE.Object3D; speed: number }[] = []
 
   // ---------------------------------------------------------------- shell
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMaterial())
@@ -151,6 +160,54 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const threshold = boxMesh(W - 2.4, 0.02, 0.3, plainMaterial('threshold', 0x6f6a62))
   at(threshold, 0, 0.01, D / 2 - 0.15)
   group.add(threshold)
+
+  // ------------------------------------------------------------ the street
+  // A strip of kampung road outside: asphalt, a warm pool of light spilling
+  // out of the shop, and a neighbor wall across the way. Sells "open at night".
+  const street = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), asphaltMaterial())
+  street.rotation.x = -Math.PI / 2
+  at(street, 0, -0.02, D / 2 + 2.5)
+  group.add(street)
+
+  const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4), streetGlowMaterial())
+  glow.rotation.x = -Math.PI / 2
+  at(glow, 0, -0.01, D / 2 + 1.9)
+  group.add(glow)
+
+  const opposite = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.2), wallMaterial())
+  at(opposite, 0, 1.6, D / 2 + 4.9)
+  opposite.rotation.y = Math.PI
+  group.add(opposite)
+
+  // A dark utility pole with a single sagging wire across the street.
+  const pole = boxMesh(0.12, 4.2, 0.12, plainMaterial('pole', 0x3c3a36))
+  at(pole, 2.7, 2.1, D / 2 + 2.4)
+  group.add(pole)
+  const wire = boxMesh(5.4, 0.015, 0.015, plainMaterial('wire', 0x1c1b19))
+  at(wire, 0, 3.7, D / 2 + 2.4)
+  wire.rotation.z = 0.06
+  group.add(wire)
+
+  // Parked motorbike silhouette (boxes only, reads at a glance).
+  const bike = new THREE.Group()
+  const bikeBody = boxMesh(0.5, 0.22, 0.16, plainMaterial('bike', 0x8a2c26))
+  at(bikeBody, 0, 0.42, 0)
+  bike.add(bikeBody)
+  const bikeSeat = boxMesh(0.32, 0.1, 0.18, plainMaterial('bike-seat', 0x1e1d1c))
+  at(bikeSeat, -0.05, 0.58, 0)
+  bike.add(bikeSeat)
+  for (const wx of [-0.26, 0.26]) {
+    const wheel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10),
+      plainMaterial('tyre', 0x141414),
+    )
+    wheel.rotation.z = Math.PI / 2
+    at(wheel, wx, 0.2, 0)
+    bike.add(wheel)
+  }
+  at(bike, -1.9, 0, D / 2 + 1.3)
+  bike.rotation.y = 0.5
+  group.add(bike)
 
   // ------------------------------------------------------------- shelves
   const shelfFixtures = FIXTURES.filter((f) => f.kind === 'shelf')
@@ -267,6 +324,30 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(calendar, 0.9, 2.1, -D / 2 + 0.02)
   group.add(calendar)
 
+  // Wall clock: 03:10, deep in the night shift.
+  const clock = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), clockMaterial())
+  at(clock, -1.2, 2.35, -D / 2 + 0.02)
+  group.add(clock)
+
+  // Hand-painted "BUKA 24 JAM" sign, lit, above the checkout counter.
+  const neon = poster(1.3, 0.65, neonSignMaterial())
+  at(neon, -1.5, 2.1, D / 2 - 0.06)
+  neon.rotation.y = Math.PI
+  group.add(neon)
+
+  // Price tags clipped to the shelf edges (paper + red marker).
+  const tagMat = priceTagMaterial()
+  for (const [x, y, z] of [
+    [-2.2, 1.05, -0.35],
+    [-2.2, 1.65, -0.85],
+    [2.2, 1.1, -1.4],
+  ]) {
+    const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.07), tagMat)
+    at(tag, x, y, z)
+    tag.rotation.y = x < 0 ? Math.PI / 2 : -Math.PI / 2
+    group.add(tag)
+  }
+
   const poster1 = poster(
     0.6,
     0.9,
@@ -311,8 +392,63 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(stool, -1.9, 0, 2.3)
   group.add(stool)
 
+  // Ceiling fan, lazily spinning: the sound of every warung in Indonesia.
+  const fan = new THREE.Group()
+  const fanMotor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.11, 0.12, 8),
+    plainMaterial('fan-motor', 0xd9d4c8),
+  )
+  at(fanMotor, 0, 0.06, 0)
+  fan.add(fanMotor)
+  const fanBlades = new THREE.Group()
+  for (let i = 0; i < 3; i++) {
+    const blade = boxMesh(0.9, 0.012, 0.16, plainMaterial('fan-blade', 0xcfc9bb))
+    at(blade, 0.45, 0, 0)
+    const arm = new THREE.Group()
+    arm.rotation.y = (i / 3) * Math.PI * 2
+    arm.add(blade)
+    fanBlades.add(arm)
+  }
+  at(fanBlades, 0, 0.02, 0)
+  fan.add(fanBlades)
+  const fanRod = boxMesh(0.02, 0.35, 0.02, darkMetalMaterial())
+  at(fanRod, 0, 0.29, 0)
+  fan.add(fanRod)
+  at(fan, 0, H - 0.5, 0.8)
+  group.add(fan)
+  // Slow lazy spin, ~1 turn every 5 seconds.
+  animations.push({ object: fanBlades, speed: (Math.PI * 2) / 5 })
+
+  // Cigarette display rack behind the counter: rows of packs, fictional brand.
+  const cigRack = new THREE.Group()
+  const rackBack = boxMesh(0.7, 0.5, 0.04, woodMaterial())
+  at(rackBack, 0, 0.25, 0)
+  cigRack.add(rackBack)
+  const packColors = [0xb5423a, 0x2f6b4f, 0x3a4d8f, 0xd9b23a]
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 5; col++) {
+      const pack = boxMesh(0.1, 0.13, 0.03, plainMaterial(`cig-${(row + col) % 4}`, packColors[(row + col) % 4]))
+      at(pack, -0.28 + col * 0.14, 0.1 + row * 0.15, 0.035)
+      cigRack.add(pack)
+    }
+  }
+  at(cigRack, -1.5, 1.35, D / 2 - 0.12)
+  cigRack.rotation.y = Math.PI
+  group.add(cigRack)
+
+  // Flip calendar on the counter: a day nobody will ever know.
+  const flipCal = new THREE.Group()
+  const calBase = boxMesh(0.2, 0.03, 0.12, plainMaterial('cal-stand', 0x3a3630))
+  at(calBase, 0, 0.015, 0)
+  flipCal.add(calBase)
+  const calCards = boxMesh(0.18, 0.08, 0.1, plainMaterial('cal-cards', 0xf2ecdc))
+  at(calCards, 0, 0.07, 0)
+  flipCal.add(calCards)
+  at(flipCal, -2.0, 0.95, 2.7)
+  group.add(flipCal)
+
   // ----------------------------------------------------------------- lights
-  const hemi = new THREE.HemisphereLight(0xf4ffe8, 0x4a4238, 0.9)
+  const hemi = new THREE.HemisphereLight(0xf4ffe8, 0x5a5040, 1.15)
   group.add(hemi)
   lights.push(hemi)
 
@@ -336,15 +472,15 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   group.add(warm)
   lights.push(warm)
 
+  // Warm bulb over the checkout counter so the front of the shop is not a void.
+  const counterLight = new THREE.PointLight(0xffd9a8, 5, 6, 1.7)
+  at(counterLight, -1.3, 2.6, 2.2)
+  group.add(counterLight)
+  lights.push(counterLight)
+
   // ----------------------------------------------------------------- shadow
-  // Dark quad outside the opening to imply night.
-  const night = new THREE.Mesh(
-    new THREE.PlaneGeometry(W, 4),
-    new THREE.MeshBasicMaterial({ color: 0x05070a }),
-  )
-  night.rotation.x = -Math.PI / 2
-  at(night, 0, -0.01, D / 2 + 2)
-  group.add(night)
+  // The street plane and its warm glow already imply the night outside; no
+  // extra dark quad here (it would z-fight with the glow at the same height).
 
   // Colliders were queued while building; world matrices only exist once the
   // whole group is assembled, so resolve them here (positions are final).
@@ -358,7 +494,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     if (obj.userData.hitbox) interactables.push(obj)
   })
 
-  return { group, interactables, colliders, lights }
+  return { group, interactables, colliders, lights, animations }
 }
 
 /** A metal shelf stocked with product rows according to saved counts. */
@@ -473,7 +609,7 @@ function buildDisplayCounter(fixtureId: string, stock: ShelfStock): THREE.Group 
   at(base, 0, 0.375, 0)
   group.add(base)
 
-  const top = boxMesh(w + 0.06, 0.05, d + 0.06, woodMaterial())
+  const top = boxMesh(w + 0.06, 0.05, d + 0.06, counterTopMaterial())
   at(top, 0, 0.775, 0)
   group.add(top)
 
@@ -510,7 +646,7 @@ function buildCheckoutCounter(): THREE.Group {
   at(base, 0, h / 2, 0)
   group.add(base)
 
-  const top = boxMesh(w + 0.08, 0.05, d + 0.08, counterMaterial())
+  const top = boxMesh(w + 0.08, 0.05, d + 0.08, counterTopMaterial())
   at(top, 0, h + 0.025, 0)
   group.add(top)
 

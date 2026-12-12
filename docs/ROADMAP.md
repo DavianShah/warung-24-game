@@ -5,7 +5,7 @@
 - [x] Project docs (GDD, Art Bible, architecture, budget)
 - [x] Git init with safe .gitignore
 
-## Milestone 1 — Playable vertical slice  (current)
+## Milestone 1 — Playable vertical slice  (done, pending owner review)
 - [x] Vite + React + TS + Three.js + Tailwind scaffold
 - [x] Procedural pixel textures
 - [x] Shop interior blockout: shelves, fridge, display counter, checkout,
@@ -15,9 +15,10 @@
 - [x] Raycast interaction (shelf / fridge / counter)
 - [x] Inventory panel: inspect, change quantity, restock
 - [x] localStorage persistence
-- [ ] Visual polish pass
-- [ ] Adaptive resolution tuning on real devices
+- [x] Visual polish: dither post-process, street scene outside, ceiling fan,
+      cigarette display, wall clock, neon sign, price tags, richer lighting
 - [ ] Owner verification on laptop + phone
+- [ ] Adaptive resolution tuning on real devices
 
 ## Milestone 2 — Customers
 - Customer NPCs walking in, queueing, buying.

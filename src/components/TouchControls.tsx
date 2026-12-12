@@ -104,9 +104,9 @@ export default function TouchControls({ onMove, onLook, onInteract }: Props) {
         />
       </div>
 
-      {/* Interact button */}
+      {/* Interact button: square, a key you press, not a pill */}
       <button
-        className="pointer-events-auto absolute bottom-8 right-6 h-16 w-16 touch-none rounded-full border border-warung-amber/60 bg-warung-amber/20 text-sm font-bold text-warung-amber active:bg-warung-amber/40"
+        className="pointer-events-auto absolute bottom-8 right-6 h-16 w-16 touch-none rounded-md border border-warung-amber/60 bg-warung-amber/15 text-sm font-bold text-warung-amber active:bg-warung-amber/35"
         onPointerDown={(e) => {
           e.stopPropagation()
           onInteract()

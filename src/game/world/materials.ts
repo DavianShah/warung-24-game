@@ -5,13 +5,19 @@
 
 import * as THREE from 'three'
 import {
+  asphaltTexture,
   cardboardTexture,
+  ceilingTexture,
+  clockTexture,
   curtainTexture,
   floorTileTexture,
   fridgeGlassTexture,
   metalTexture,
+  neonSignTexture,
+  priceTagTexture,
   productTexture,
   signTexture,
+  streetGlowTexture,
   wallTexture,
 } from './textures'
 import type { Product } from '../products'
@@ -43,7 +49,11 @@ export function wallMaterial(): THREE.MeshLambertMaterial {
 }
 
 export function ceilingMaterial(): THREE.MeshLambertMaterial {
-  return get('ceiling', () => new THREE.MeshLambertMaterial({ color: 0xd7d2c4 }))
+  return get('ceiling', () => {
+    const tex = ceilingTexture()
+    tex.repeat.set(3, 5)
+    return new THREE.MeshLambertMaterial({ map: tex })
+  })
 }
 
 export function metalMaterial(): THREE.MeshLambertMaterial {
@@ -55,11 +65,49 @@ export function darkMetalMaterial(): THREE.MeshLambertMaterial {
 }
 
 export function woodMaterial(): THREE.MeshLambertMaterial {
-  return get('wood', () => new THREE.MeshLambertMaterial({ color: 0x6e4a2c }))
+  return get('wood', () => new THREE.MeshLambertMaterial({ color: 0x7a5330 }))
 }
 
+/** Painted plywood of the checkout counter, a different tone than the shelf wood. */
 export function counterMaterial(): THREE.MeshLambertMaterial {
-  return get('counter', () => new THREE.MeshLambertMaterial({ color: 0x9c7a52 }))
+  return get('counter', () => new THREE.MeshLambertMaterial({ color: 0x6f8a76 }))
+}
+
+export function counterTopMaterial(): THREE.MeshLambertMaterial {
+  return get('counter-top', () => new THREE.MeshLambertMaterial({ color: 0xa8825a }))
+}
+
+export function asphaltMaterial(): THREE.MeshLambertMaterial {
+  return get('asphalt', () => {
+    const tex = asphaltTexture()
+    tex.repeat.set(8, 6)
+    return new THREE.MeshLambertMaterial({ map: tex })
+  })
+}
+
+export function streetGlowMaterial(): THREE.MeshBasicMaterial {
+  return get('street-glow', () =>
+    new THREE.MeshBasicMaterial({
+      map: streetGlowTexture(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9,
+    }),
+  )
+}
+
+export function neonSignMaterial(): THREE.MeshBasicMaterial {
+  return get('neon', () => new THREE.MeshBasicMaterial({ map: neonSignTexture() }))
+}
+
+export function clockMaterial(): THREE.MeshBasicMaterial {
+  return get('clock', () =>
+    new THREE.MeshBasicMaterial({ map: clockTexture(), transparent: true }),
+  )
+}
+
+export function priceTagMaterial(): THREE.MeshLambertMaterial {
+  return get('price-tag', () => new THREE.MeshLambertMaterial({ map: priceTagTexture() }))
 }
 
 export function cardboardMaterial(): THREE.MeshLambertMaterial {
