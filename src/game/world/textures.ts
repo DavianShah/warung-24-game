@@ -29,7 +29,7 @@ function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return tex
 }
 
-const SMOOTH_KEYS = new Set(['floor', 'wall', 'asphalt', 'ceiling'])
+const SMOOTH_KEYS = new Set(['floor', 'wall', 'asphalt', 'ceiling', 'packaging-atlas'])
 
 function cached(key: string, build: () => HTMLCanvasElement): THREE.CanvasTexture {
   const hit = cache.get(key)
@@ -817,6 +817,104 @@ export function facadeTexture(base: string, trim: string, seed: number): THREE.C
     ctx.fillStyle = 'rgba(0,0,0,0.4)'
     for (let i = 0; i < 5; i++) ctx.fillRect(160 + i * 13, 34, 8, 22)
     noise(ctx, w, seed, 0.07)
+    return canvas
+  })
+}
+
+/**
+ * Shared packaging atlas: every product label in ONE 1024x768 canvas
+ * (4x3 grid of 256px cells), so all shelf products share a single texture
+ * upload. Original fictional designs only — invented brands, colors, logos
+ * and layouts; category read comes from shape + big brand type readable at
+ * 2 m. Cell order follows the PRODUCTS catalogue order.
+ */
+export const ATLAS_COLS = 4
+export const ATLAS_ROWS = 3
+
+export function packagingAtlas(
+  products: { id: string; brand: string; variant: string; color: string; accent: string }[],
+): THREE.CanvasTexture {
+  return cached('packaging-atlas', () => {
+    const cell = 256
+    const canvas = document.createElement('canvas')
+    canvas.width = ATLAS_COLS * cell
+    canvas.height = ATLAS_ROWS * cell
+    const ctx = canvas.getContext('2d')!
+    products.forEach((p, i) => {
+      const x = (i % ATLAS_COLS) * cell
+      const y = Math.floor(i / ATLAS_COLS) * cell
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, y, cell, cell)
+      ctx.clip()
+      ctx.fillStyle = p.color
+      ctx.fillRect(x, y, cell, cell)
+      // Layout varies by cell so neighbours never share a composition.
+      ctx.fillStyle = p.accent
+      if (i % 3 === 0) {
+        ctx.beginPath()
+        ctx.moveTo(x, y + cell * 0.62)
+        ctx.lineTo(x + cell, y + cell * 0.38)
+        ctx.lineTo(x + cell, y + cell)
+        ctx.lineTo(x, y + cell)
+        ctx.closePath()
+        ctx.fill()
+      } else if (i % 3 === 1) {
+        ctx.fillRect(x, y + cell * 0.68, cell, cell * 0.32)
+        ctx.fillRect(x, y, cell, cell * 0.1)
+      } else {
+        ctx.beginPath()
+        ctx.arc(x + cell * 0.82, y + cell * 0.2, cell * 0.34, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillRect(x, y + cell * 0.86, cell, cell * 0.14)
+      }
+      // Original logo medallion: star badge with brand initial.
+      const cx = x + cell * 0.5
+      const cy = y + cell * 0.34
+      ctx.fillStyle = '#fff8e8'
+      ctx.beginPath()
+      for (let s = 0; s < 12; s++) {
+        const a = (s / 12) * Math.PI * 2
+        const r = s % 2 ? cell * 0.13 : cell * 0.17
+        const px = cx + Math.cos(a) * r
+        const py = cy + Math.sin(a) * r
+        if (s === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      }
+      ctx.closePath()
+      ctx.fill()
+      ctx.fillStyle = p.color
+      ctx.font = `900 ${cell * 0.16}px Arial, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(p.brand.charAt(0), cx, cy + 2)
+      // Brand, huge and slanted, auto-shrunk to fit.
+      ctx.save()
+      ctx.translate(cx, y + cell * 0.6)
+      ctx.transform(1, 0, -0.12, 1, 0, 0)
+      let size = cell * 0.19
+      ctx.font = `900 italic ${size}px Arial, sans-serif`
+      while (ctx.measureText(p.brand).width > cell * 0.92 && size > 18) {
+        size -= 4
+        ctx.font = `900 italic ${size}px Arial, sans-serif`
+      }
+      ctx.lineWidth = size * 0.16
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)'
+      ctx.strokeText(p.brand, 0, 0)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillText(p.brand, 0, 0)
+      ctx.restore()
+      // Variant pill.
+      ctx.font = `700 ${cell * 0.075}px Arial, sans-serif`
+      const w = Math.min(cell * 0.9, ctx.measureText(p.variant).width + cell * 0.12)
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'
+      ctx.beginPath()
+      ctx.roundRect(cx - w / 2, y + cell * 0.74, w, cell * 0.11, cell * 0.055)
+      ctx.fill()
+      ctx.fillStyle = '#fff8e8'
+      ctx.fillText(p.variant, cx, y + cell * 0.8)
+      ctx.restore()
+    })
     return canvas
   })
 }

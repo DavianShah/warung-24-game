@@ -15,11 +15,18 @@ const geo = {
   bottleCap: new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6),
   can: new THREE.CylinderGeometry(0.045, 0.045, 0.13, 8),
   egg: new THREE.SphereGeometry(0.025, 6, 4),
+  // Pillow pouch (noodle pack / oil refill / sachet): unit sphere squashed
+  // in depth, scaled per product at the instance level.
+  pouch: (() => {
+    const g = new THREE.SphereGeometry(0.5, 12, 9)
+    g.scale(1, 1, 0.36)
+    return g
+  })(),
 }
 
 /** Shared unit geometries for persistent product slots. */
 export function packetGeometry(): THREE.BufferGeometry {
-  return geo.box
+  return geo.pouch
 }
 
 export function bottleGeometry(): THREE.BufferGeometry {
@@ -77,11 +84,11 @@ export function packetRow(
   spacing = 0.115,
 ): THREE.InstancedMesh {
   const visible = Math.max(0, Math.min(count, maxPerRow))
-  const mesh = new THREE.InstancedMesh(geo.box, productMaterial(product), Math.max(visible, 1))
+  const mesh = new THREE.InstancedMesh(geo.pouch, productMaterial(product), Math.max(visible, 1))
   mesh.count = visible
   const m = new THREE.Matrix4()
   const q = new THREE.Quaternion()
-  const s = new THREE.Vector3(0.1, 0.19, 0.035)
+  const s = new THREE.Vector3(0.1, 0.19, 0.1)
   const p = new THREE.Vector3()
   for (let i = 0; i < visible; i++) {
     p.set((i - (visible - 1) / 2) * spacing, 0.095, 0)
