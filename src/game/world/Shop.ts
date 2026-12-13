@@ -231,10 +231,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   lintel.rotation.y = Math.PI
   group.add(lintel)
 
-  // Rolling shutter, half raised.
-  const shutter = boxMesh(W - 0.6, 0.7, 0.04, metalMaterial())
-  at(shutter, 0, H - 0.85, D / 2 - 0.05)
-  group.add(shutter)
 
   // Threshold strip.
   const threshold = boxMesh(0.8, 0.02, 0.3, plainMaterial('threshold', 0x6f6a62))
@@ -330,13 +326,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const ac = boxMesh(0.24, 0.62, 0.85, plainMaterial('ac-unit', 0xd8d8d2))
   at(ac, W / 2 + 0.26, 2.3, 1.2)
   group.add(ac)
-  const extPoster = poster(
-    0.62,
-    0.92,
-    new THREE.MeshLambertMaterial({ map: posterTexture('ext-kopi', '#6b3a1f', '#f5b921') }),
-  )
-  at(extPoster, -(W / 2 - 0.6), 1.65, D / 2 + 0.03)
-  group.add(extPoster)
 
   // The street/kampung now lives in Environment.ts (houses, road, life,
   // day/night). The shop shell only owns the interior + front opening.
