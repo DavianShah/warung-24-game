@@ -239,7 +239,13 @@ export function buildRiggedPerson(cfg: CharacterConfig, seated = false): RiggedP
     // character-space X/Z axes via quaternions instead.
     group.updateMatrixWorld(true)
     const pose = (name: string, x: number, z = 0): void => {
-      const bone = group.getObjectByName(name)
+      // GLTFLoader may sanitize dotted bone names (UpperLeg.L -> UpperLegL),
+      // so match on the alphanumeric form.
+      const wanted = name.replace(/[^a-z0-9]/gi, '').toLowerCase()
+      let bone: THREE.Object3D | undefined
+      group.traverse((o) => {
+        if (!bone && o.name.replace(/[^a-z0-9]/gi, '').toLowerCase() === wanted) bone = o
+      })
       if (!bone || !bone.parent) return
       const parentQ = new THREE.Quaternion()
       bone.parent.getWorldQuaternion(parentQ)
@@ -264,10 +270,25 @@ export function buildRiggedPerson(cfg: CharacterConfig, seated = false): RiggedP
     pose('Foot.L', -0.1)
     pose('Foot.R', -0.1)
     pose('Chest', 0.22)
-    pose('UpperArm.L', -1.05, 0.18)
-    pose('UpperArm.R', -1.05, -0.18)
-    pose('LowerArm.L', -0.25)
-    pose('LowerArm.R', -0.25)
+    pose('UpperArm.L', -1.35, 0.18)
+    pose('UpperArm.R', -1.35, -0.18)
+    pose('LowerArm.L', -0.15)
+    pose('LowerArm.R', -0.15)
+    // Foot bones hang off Root, not the leg chain, so posing the legs
+    // leaves the feet planted on the ground. Move them to the ankle
+    // targets above the footrest anchors.
+    for (const [name, x] of [['Foot.L', 0.16], ['Foot.R', -0.16]] as const) {
+      const wanted = name.replace(/[^a-z0-9]/gi, '').toLowerCase()
+      let foot: THREE.Object3D | undefined
+      group.traverse((o) => {
+        if (!foot && o.name.replace(/[^a-z0-9]/gi, '').toLowerCase() === wanted) foot = o
+      })
+      if (foot?.parent) {
+        const target = group.localToWorld(new THREE.Vector3(x, 0.43, 0.46))
+        foot.position.copy(foot.parent.worldToLocal(target))
+        foot.updateMatrixWorld(true)
+      }
+    }
     return { group, update: () => {} }
   }
   const mixer = new THREE.AnimationMixer(group)
