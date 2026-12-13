@@ -13,7 +13,10 @@ export interface Product {
   /** Fictional brand printed on the package */
   brand: string
   variant: string
+  /** Selling price to a customer */
   price: number
+  /** Purchase price from the distributor (modal) */
+  cost: number
   unit: string
   kind: ProductKind
   /** Main package colour */
@@ -30,6 +33,7 @@ export const PRODUCTS: Product[] = [
     brand: 'SUKA MIE',
     variant: 'GORENG SPESIAL',
     price: 3500,
+    cost: 2900,
     unit: 'bungkus',
     kind: 'packet',
     color: '#d9482b',
@@ -42,6 +46,7 @@ export const PRODUCTS: Product[] = [
     brand: 'AIR SEGAR',
     variant: '600 ML',
     price: 4000,
+    cost: 2600,
     unit: 'botol',
     kind: 'bottle',
     color: '#2f7fd4',
@@ -54,6 +59,7 @@ export const PRODUCTS: Product[] = [
     brand: 'KOPI PAGI',
     variant: 'KOPI SUSU',
     price: 2000,
+    cost: 1400,
     unit: 'sachet',
     kind: 'packet',
     color: '#6b3a1f',
@@ -66,6 +72,7 @@ export const PRODUCTS: Product[] = [
     brand: 'BISKUIT LEMBUT',
     variant: 'RASA KELAPA',
     price: 8500,
+    cost: 7000,
     unit: 'bungkus',
     kind: 'packet',
     color: '#e0a13a',
@@ -78,6 +85,7 @@ export const PRODUCTS: Product[] = [
     brand: 'MINYAK GORENG',
     variant: '1 LITER',
     price: 17000,
+    cost: 15500,
     unit: 'pouch',
     kind: 'packet',
     color: '#e8c33a',
@@ -90,6 +98,7 @@ export const PRODUCTS: Product[] = [
     brand: 'SABUN WANGI',
     variant: 'BUNGA MELATI',
     price: 5000,
+    cost: 3800,
     unit: 'batang',
     kind: 'box',
     color: '#e46fa0',
@@ -102,6 +111,7 @@ export const PRODUCTS: Product[] = [
     brand: 'TELUR',
     variant: 'AYAM KAMPUNG',
     price: 28000,
+    cost: 25000,
     unit: 'kg',
     kind: 'tray',
     color: '#e9d8b4',
@@ -114,6 +124,7 @@ export const PRODUCTS: Product[] = [
     brand: 'BERAS MEDIUM',
     variant: '5 KG',
     price: 65000,
+    cost: 60000,
     unit: 'karung',
     kind: 'sack',
     color: '#d9cba8',
@@ -126,6 +137,7 @@ export const PRODUCTS: Product[] = [
     brand: 'SABUN CUCI',
     variant: 'WANGI BUNGA',
     price: 12000,
+    cost: 9500,
     unit: 'bungkus',
     kind: 'packet',
     color: '#3f8fd6',
@@ -138,6 +150,7 @@ export const PRODUCTS: Product[] = [
     brand: 'KERIPIK PEDAS',
     variant: 'PEDAS MANIS',
     price: 6000,
+    cost: 4500,
     unit: 'bungkus',
     kind: 'packet',
     color: '#c43b2f',

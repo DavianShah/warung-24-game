@@ -3,6 +3,8 @@ import GameCanvas, { type GameStats } from './components/GameCanvas'
 import Crosshair from './components/Crosshair'
 import InteractPrompt from './components/InteractPrompt'
 import InventoryPanel from './components/InventoryPanel'
+import CounterPanel from './components/CounterPanel'
+import { CashHud, SaleToast } from './components/SaleToast'
 import TouchControls from './components/TouchControls'
 import DebugOverlay from './components/DebugOverlay'
 import StartScreen from './components/StartScreen'
@@ -23,7 +25,6 @@ export default function App() {
     setOpenFixture(hit.id)
     gameRef.current?.input.exitPointerLock()
   }, [])
-
   const closePanel = useCallback(() => {
     setOpenFixture(null)
   }, [])
@@ -56,6 +57,13 @@ export default function App() {
         onStats={setStats}
         onReady={(game) => {
           gameRef.current = game
+          game.onSale = (productId, qty, total, customer) => {
+            window.dispatchEvent(
+              new CustomEvent('warung:sale', {
+                detail: { productId, qty, total, customer, id: Date.now() },
+              }),
+            )
+          }
         }}
       />
 
@@ -67,6 +75,8 @@ export default function App() {
 
       {started && <Crosshair active={target !== null} />}
       {started && !paused && <InteractPrompt target={target} touch={touch} />}
+      {started && <CashHud />}
+      {started && <SaleToast />}
       <DebugOverlay stats={stats} visible={debug} />
 
       {touch && started && !paused && (
@@ -77,7 +87,11 @@ export default function App() {
         />
       )}
 
-      {openFixture && <InventoryPanel fixtureId={openFixture} onClose={closePanel} />}
+      {openFixture === 'kasir' ? (
+        <CounterPanel onClose={closePanel} />
+      ) : (
+        openFixture && <InventoryPanel fixtureId={openFixture} onClose={closePanel} />
+      )}
 
       {!started && <StartScreen touch={touch} locked={false} onStart={start} />}
       {started && !touch && !locked && !paused && (

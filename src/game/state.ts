@@ -12,17 +12,32 @@ const SAVE_VERSION = 1
 
 export type ShelfStock = Record<string, number>
 
+/** One completed sale, shown in the counter's sales log. */
+export interface SaleRecord {
+  id: number
+  productId: string
+  qty: number
+  total: number
+  at: number
+  customer: string
+}
+
 export interface GameState {
   version: number
+  /** Cash on hand, in rupiah */
+  cash: number
   /** Stock in the back storage, per product id */
   storage: Record<string, number>
   /** Units on each fixture, per fixture id -> product id -> count */
   fixtures: Record<string, ShelfStock>
+  /** Completed transactions, newest first */
+  sales: SaleRecord[]
   player: { x: number; z: number; yaw: number; pitch: number }
 }
 
 /** Max units a product can hold in storage. */
 export const STORAGE_CAPACITY = 60
+export const STARTING_CASH = 150000
 
 function defaultState(): GameState {
   const storage: Record<string, number> = {}
@@ -40,8 +55,10 @@ function defaultState(): GameState {
 
   return {
     version: SAVE_VERSION,
+    cash: STARTING_CASH,
     storage,
     fixtures,
+    sales: [],
     player: { x: 0, z: 0.6, yaw: 0, pitch: 0 },
   }
 }
@@ -58,6 +75,12 @@ function loadState(): GameState {
     if (!raw) return base
     const parsed = JSON.parse(raw) as Partial<GameState>
     if (parsed?.version !== SAVE_VERSION) return base
+    if (isFiniteNumber(parsed.cash)) base.cash = Math.max(0, Math.floor(parsed.cash))
+    if (Array.isArray(parsed.sales)) {
+      base.sales = parsed.sales
+        .filter((s) => s && typeof s.productId === 'string' && isFiniteNumber(s.total))
+        .slice(0, 30)
+    }
     if (parsed.storage && typeof parsed.storage === 'object') {
       for (const p of PRODUCTS) {
         const v = parsed.storage[p.id]
@@ -176,4 +199,46 @@ export function setShelfCount(fixtureId: string, productId: string, next: number
       draft.storage[productId] = Math.min(STORAGE_CAPACITY, storage - diff)
     }
   })
+}
+
+let saleId = 1
+
+/**
+ * Complete a sale: take units off the shelf, add the money, log it.
+ * Returns the sale record, or null when the shelf does not hold enough.
+ * This is the only place cash and stock change together, so the 3D shelf,
+ * the panel and the sales log can never disagree.
+ */
+export function sellProduct(
+  fixtureId: string,
+  productId: string,
+  qty: number,
+  unitPrice: number,
+  customer: string,
+): SaleRecord | null {
+  const shelf = state.fixtures[fixtureId]
+  if (!shelf || (shelf[productId] ?? 0) < qty) return null
+  const record: SaleRecord = {
+    id: saleId++,
+    productId,
+    qty,
+    total: qty * unitPrice,
+    at: Date.now(),
+    customer,
+  }
+  update((draft) => {
+    draft.fixtures[fixtureId][productId] = (draft.fixtures[fixtureId][productId] ?? 0) - qty
+    draft.cash += record.total
+    draft.sales = [record, ...draft.sales].slice(0, 20)
+  })
+  return record
+}
+
+/** Find the first fixture holding at least one unit of a product. */
+export function findStockFor(productId: string): { fixtureId: string; count: number } | null {
+  for (const f of FIXTURES) {
+    const count = state.fixtures[f.id]?.[productId] ?? 0
+    if (count > 0) return { fixtureId: f.id, count }
+  }
+  return null
 }

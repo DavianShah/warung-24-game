@@ -8,6 +8,7 @@ import { Input } from './input'
 import { Player } from './Player'
 import { InteractionSystem, type HitInteractable } from './InteractionSystem'
 import { buildShop } from './world/Shop'
+import { CustomerSystem } from './npc/CustomerSystem'
 import { getState, subscribe, update } from './state'
 import type { ShelfStock } from './state'
 import { DitherPass } from './DitherPass'
@@ -56,6 +57,9 @@ export class Game {
   private bell: { mesh: THREE.Object3D; rest: number }
   private bellSwing = 0
   private unsubscribe: () => void
+  customers: CustomerSystem
+  /** Latest sale, for the HUD toast. */
+  onSale: ((productId: string, qty: number, total: number, customer: string) => void) | null = null
   resizeHandler = (): void => this.resize()
 
   constructor(options: GameOptions) {
@@ -96,6 +100,12 @@ export class Game {
     this.player = new Player(shop.colliders)
     this.player.restore(state.player)
     this.interaction = new InteractionSystem(shop.interactables)
+    this.customers = new CustomerSystem(this.scene, {
+      onEnter: () => this.ringBell(),
+      onSale: (productId, qty, total, customer) => {
+        this.onSale?.(productId, qty, total, customer)
+      },
+    })
 
     canvas.addEventListener('click', this.onCanvasClick)
     document.addEventListener('pointerlockchange', this.onLockChange)
@@ -190,6 +200,7 @@ export class Game {
 
     if (!this.options.isPaused()) {
       this.player.update(dt, this.input)
+      this.customers.update(dt)
       if (this.input.consumeInteract()) {
         const hit = this.interaction.fromCenter(this.camera)
         if (hit) this.hooks.onInteract(hit)
