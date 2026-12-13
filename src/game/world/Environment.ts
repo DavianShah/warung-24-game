@@ -161,7 +161,7 @@ function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
   at(exhaust, -0.35, 0.3, 0.17)
   g.add(exhaust)
   if (riderName) {
-    const rider = buildPerson(0x2e9e4f, riderName, seed)
+    const rider = buildPerson(0x2e9e4f, riderName, seed, false) // seated pose: primitive until Task 4
     // Hips on the seat (y~0.78): group origin is the feet, so ~0, not +0.52
     // (that floated the rider standing on the bike, per playtest screenshot).
     rider.group.position.set(-0.14, 0.0, 0)
@@ -561,6 +561,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
         pos.z += (dz / dist) * step
         w.p.group.rotation.y = Math.atan2(dx, dz)
       }
+      w.p.update(dt, true)
       const swing = Math.sin(w.t * 7) * 0.55
       // Same garment rule as customers: short steps, no cloth pitch.
       const legSwing = w.p.garment ? swing * 0.2 : swing
@@ -574,6 +575,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       w.p.arms[1].rotation.x = swing * 0.7
       w.p.group.position.y = Math.abs(Math.sin(w.t * 7)) * 0.02
     }
+    cook.update(dt, false)
     chickens.forEach((c, i) => {
       c.rotation.y = Math.sin(elapsed * 0.7 + i * 2.1) * 1.2
       c.rotation.z = Math.max(0, Math.sin(elapsed * 3.2 + i * 1.7)) * 0.35
