@@ -129,7 +129,7 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
     new THREE.PlaneGeometry(0.17, 0.19),
     new THREE.MeshLambertMaterial({ map: faceTexture(skinTone, faceVariant), transparent: true, alphaTest: 0.4 }),
   )
-  face.position.set(0, -0.005, 0.108)
+  face.position.set(0, -0.005, 0.114)
   headGroup.add(face)
   const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.04, 6), skin)
   nose.rotation.x = Math.PI / 2.4
@@ -143,12 +143,20 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
     const hijabMat = new THREE.MeshLambertMaterial({
       color: new THREE.Color(HIJAB_COLORS[Math.abs(seed + 1) % HIJAB_COLORS.length]),
     })
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), hijabMat)
+    // Partial sphere/cylinder leaving the face open: a full cap sphere sat
+    // in FRONT of the face plane and swallowed it (playtest screenshot).
+    const cap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 14, 12, Math.PI / 2 + 0.72, Math.PI * 2 - 1.44, 0, Math.PI * 0.92),
+      hijabMat,
+    )
     cap.scale.set(0.98, 1.12, 1.04)
-    cap.position.set(0, 0.012, -0.018)
+    cap.position.set(0, 0.012, -0.012)
     headGroup.add(cap)
-    const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.21, 0.34, 10, 1, true), hijabMat)
-    drape.position.set(0, -0.2, -0.02)
+    const drape = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.135, 0.215, 0.36, 12, 1, true, 0.78, Math.PI * 2 - 1.56),
+      new THREE.MeshLambertMaterial({ color: hijabMat.color, side: THREE.DoubleSide }),
+    )
+    drape.position.set(0, -0.2, -0.015)
     headGroup.add(drape)
     // Long daster skirt to the ankles.
     const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.72, 10), torsoMat)
@@ -346,7 +354,7 @@ export class CustomerSystem {
     const tex = bubbleTexture()
     const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }))
     bubble.position.set(0.0, 1.85, 0)
-    bubble.scale.set(0.7, 0.52, 1)
+    bubble.scale.set(0.52, 0.39, 1)
     person.group.add(bubble)
 
     this.actors.push({

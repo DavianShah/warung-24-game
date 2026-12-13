@@ -116,8 +116,14 @@ function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
   const g = new THREE.Group()
   const bodyMat = plainMaterial(`motor-${color}`, color)
   const dark = plainMaterial('motor-dark', 0x1c1c1e)
-  const body = boxMesh(1.05, 0.3, 0.3, bodyMat)
-  at(body, 0, 0.48, 0)
+  const body = boxMesh(0.95, 0.24, 0.26, bodyMat)
+  at(body, -0.05, 0.44, 0)
+  const floorboard = boxMesh(0.42, 0.06, 0.3, dark)
+  at(floorboard, 0.28, 0.3, 0)
+  g.add(floorboard)
+  const rearBox = boxMesh(0.34, 0.3, 0.34, dark)
+  at(rearBox, -0.62, 0.82, 0)
+  g.add(rearBox)
   body.rotation.z = 0.08
   g.add(body)
   const front = boxMesh(0.34, 0.55, 0.26, bodyMat)
@@ -149,12 +155,14 @@ function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
   g.add(exhaust)
   if (riderName) {
     const rider = buildPerson(0x2e9e4f, riderName, seed)
-    rider.group.position.set(-0.12, 0.52, 0)
+    // Hips on the seat (y~0.78): group origin is the feet, so ~0, not +0.52
+    // (that floated the rider standing on the bike, per playtest screenshot).
+    rider.group.position.set(-0.14, 0.0, 0)
     rider.group.rotation.y = Math.PI / 2
-    rider.legs[0].rotation.x = -1.1
-    rider.legs[1].rotation.x = -1.1
-    rider.arms[0].rotation.x = -0.9
-    rider.arms[1].rotation.x = -0.9
+    rider.legs[0].rotation.x = -1.35
+    rider.legs[1].rotation.x = -1.35
+    rider.arms[0].rotation.x = -1.0
+    rider.arms[1].rotation.x = -1.0
     // Helmet.
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10),
       plainMaterial('helmet', 0xe63b1f))
@@ -286,8 +294,8 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
     [0.6, 13.7, 5, '#f2ddb8', '#a85a2e'],
     [5.6, 13.8, 4.8, '#d8b8cc', '#7a3a5e'],
     [10.4, 13.6, 5.2, '#bcd0e8', '#33507a'],
-    [-6.8, 4.6, 5, '#e8d8b0', '#6b5a2e'],
-    [6.9, 4.7, 5.2, '#c8e0d0', '#2e5e4a'],
+    [-6.1, 3.1, 5, '#e8d8b0', '#6b5a2e'],
+    [6.2, 3.2, 5.2, '#c8e0d0', '#2e5e4a'],
   ]
   houseDefs.forEach(([x, z, w, baseCol, trim], i) => {
     const ry = z > 10 ? Math.PI : x < 0 ? Math.PI / 2 : -Math.PI / 2
@@ -352,7 +360,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   // Trees, poles with sagging wires, street lamps.
   const lampLights: THREE.PointLight[] = []
   const lampGlows: THREE.Mesh[] = []
-  for (const [x, z, s] of [[-3.6, 6.1, 1], [3.9, 6.2, 1.15], [-8.5, 11.4, 1.2], [8.8, 11.5, 1], [12.5, 6.3, 1.3], [-12.8, 6.2, 1.1]] as const) {
+  for (const [x, z, s] of [[-4.9, 6.15, 0.78], [5.1, 6.25, 0.85], [-8.5, 11.4, 0.95], [8.8, 11.5, 0.85], [12.5, 6.3, 1], [-12.8, 6.2, 0.9]] as const) {
     group.add(tree(x, z, s))
     collider(colliders, x, z, 0.4, 0.4, 2.5)
   }
@@ -490,7 +498,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
 
     // Street lamps + headlamps on at night.
     const night = 1 - daylight
-    for (const l of lampLights) l.intensity = night * 26
+    for (const l of lampLights) l.intensity = night * 42
     for (const g of lampGlows) {
       ;(g.material as THREE.MeshBasicMaterial).color.setHSL(0.1, 0.85, 0.35 + night * 0.45)
     }

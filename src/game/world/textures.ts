@@ -369,7 +369,7 @@ export function priceSignTexture(text: string): THREE.CanvasTexture {
     ctx.fillStyle = '#f7f2e4'; ctx.fillRect(0, 0, w, h)
     ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.strokeRect(2, 2, w - 4, h - 4)
     ctx.fillStyle = '#33302a'; ctx.textAlign = 'center'
-    ctx.font = '900 24px "Comic Sans MS", Arial, sans-serif'
+    ctx.font = `900 ${text.length > 10 ? 15 : 24}px "Comic Sans MS", Arial, sans-serif`
     ctx.save(); ctx.translate(w / 2, h / 2 + 8); ctx.rotate(-0.02)
     ctx.fillText(text, 0, 0); ctx.restore()
     return canvas
