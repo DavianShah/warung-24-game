@@ -45,7 +45,10 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'F3') {
         e.preventDefault()
-        setDebug((d) => !d)
+        setDebug((d) => {
+          gameRef.current?.setDebugVisible(!d)
+          return !d
+        })
       }
     }
     window.addEventListener('keydown', onKey)

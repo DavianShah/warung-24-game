@@ -154,3 +154,11 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   front-right corner beside the door, glass facing the street.
 - Shelves tidy along side/back walls, clear aisle, no centre gondola or
   floor clutter. Player spawns behind the etalase facing the customer.
+
+### Sidewalk and NPC paths
+- Near sidewalk widened to 3.0 (road shifted to z 7.5-12.1, far houses and
+  poles moved back); clear pedestrian lane z 6.95 and far lane z 12.7,
+  both at least 1.2 wide and free of props.
+- Pedestrians and customers follow lane waypoints; customers approach the
+  etalase from the lane and leave along it.
+- F3 toggles a debug view: red collider boxes, green path lines/waypoints.

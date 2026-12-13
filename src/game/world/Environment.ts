@@ -11,6 +11,13 @@ import { facadeTexture } from './textures'
 import { asphaltMaterial, bannerMaterial, plainMaterial } from './materials'
 import { at, boxMesh } from './props'
 
+/** Clear pedestrian lanes (>=1.2 wide), kept free of props/colliders. */
+export const PEDESTRIAN_LANES: [number, number][][] = [
+  [[-11, 6.95], [11, 6.95]],
+  [[-11, 12.7], [11, 12.7]],
+  [[-0.45, 6.95], [-0.45, 4.85]],
+]
+
 export interface Environment {
   group: THREE.Group
   colliders: THREE.Box3[]
@@ -265,22 +272,23 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
 
   const road = new THREE.Mesh(new THREE.PlaneGeometry(44, 4.6), asphaltMaterial())
   road.rotation.x = -Math.PI / 2
-  road.position.set(0, -0.03, 8.6)
+  road.position.set(0, -0.03, 9.8)
   road.receiveShadow = true
   group.add(road)
   // Road centre dashes + edge lines.
   for (let x = -20; x <= 20; x += 2.4) {
     const dash = boxMesh(1.1, 0.012, 0.13, plainMaterial('road-line', 0xf2ead2))
-    at(dash, x, -0.015, 8.6)
+    at(dash, x, -0.015, 9.8)
     group.add(dash)
   }
-  for (const z of [6.45, 10.75]) {
+  for (const z of [7.65, 11.95]) {
     const edge = boxMesh(44, 0.012, 0.1, plainMaterial('road-edge', 0xd8d2c2))
     at(edge, 0, -0.015, z)
     group.add(edge)
   }
   // Sidewalks / shop forecourt (concrete slabs, slightly raised, no z-fight).
-  for (const [x, z, w, d] of [[0, 5.55, 30, 1.9], [0, 11.55, 30, 1.5]] as const) {
+  // Near sidewalk z 4.5-7.5 (3.0 wide), far sidewalk z 12.1-13.3.
+  for (const [x, z, w, d] of [[0, 6.0, 30, 3.0], [0, 12.7, 30, 1.2]] as const) {
     const walk = boxMesh(w, 0.07, d, plainMaterial('sidewalk', 0xa89e8e))
     at(walk, x, 0.005, z)
     walk.receiveShadow = true
@@ -289,11 +297,11 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
 
   // Houses across the road + beside the warung.
   const houseDefs: [number, number, number, string, string][] = [
-    [-9.5, 13.6, 5.5, '#e8c9a8', '#8a4a38'],
-    [-4.2, 13.8, 4.6, '#b8d4c8', '#2e6b5e'],
-    [0.6, 13.7, 5, '#f2ddb8', '#a85a2e'],
-    [5.6, 13.8, 4.8, '#d8b8cc', '#7a3a5e'],
-    [10.4, 13.6, 5.2, '#bcd0e8', '#33507a'],
+    [-9.5, 16.0, 5.5, '#e8c9a8', '#8a4a38'],
+    [-4.2, 16.2, 4.6, '#b8d4c8', '#2e6b5e'],
+    [0.6, 16.1, 5, '#f2ddb8', '#a85a2e'],
+    [5.6, 16.2, 4.8, '#d8b8cc', '#7a3a5e'],
+    [10.4, 16.0, 5.2, '#bcd0e8', '#33507a'],
     [-7.6, 3.1, 5, '#e8d8b0', '#6b5a2e'],
     [6.2, 3.2, 5.2, '#c8e0d0', '#2e5e4a'],
   ]
@@ -318,7 +326,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   const mTop = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 8), plainMaterial('dome', 0x2e8a6b))
   mTop.position.set(3, 8.1, 0)
   mosque.add(mTop)
-  at(mosque, -16.5, 0, 14)
+  at(mosque, -16.5, 0, 16.4)
   group.add(mosque)
 
   // Warteg stall to the left: cart, tarp, banner sign, stools, steam pots.
@@ -368,53 +376,53 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   // Trees, poles with sagging wires, street lamps.
   const lampLights: THREE.PointLight[] = []
   const lampGlows: THREE.Mesh[] = []
-  for (const [x, z, s] of [[-7, 6.15, 0.78], [5.1, 6.25, 0.85], [-8.5, 11.4, 0.95], [8.8, 11.5, 0.85], [12.5, 6.3, 1], [-12.8, 6.2, 0.9]] as const) {
+  for (const [x, z, s] of [[-7, 5.6, 0.78], [5.4, 5.6, 0.85], [-8.5, 13.6, 0.95], [8.8, 13.6, 0.85], [12.5, 5.7, 1], [-12.8, 5.7, 0.9]] as const) {
     group.add(tree(x, z, s))
     collider(colliders, x, z, 0.4, 0.4, 2.5)
   }
   const poleXs = [-12, -6, 0.5, 7, 13]
   for (const x of poleXs) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.6, 7), plainMaterial('pole2', 0x4a4640))
-    pole.position.set(x, 2.8, 11.15)
+    pole.position.set(x, 2.8, 13.55)
     pole.castShadow = true
     group.add(pole)
     const cross = boxMesh(1.1, 0.06, 0.06, plainMaterial('pole2', 0x4a4640))
-    at(cross, x, 5.15, 11.15)
+    at(cross, x, 5.15, 13.55)
     group.add(cross)
-    collider(colliders, x, 11.15, 0.3, 0.3, 3)
+    collider(colliders, x, 13.55, 0.3, 0.3, 3)
   }
   for (let i = 0; i < poleXs.length - 1; i++) {
     for (const dy of [0, -0.28]) {
       const x1 = poleXs[i]
       const x2 = poleXs[i + 1]
       const wire = boxMesh(x2 - x1, 0.018, 0.018, plainMaterial('wire2', 0x1c1b19))
-      at(wire, (x1 + x2) / 2, 5.05 + dy, 11.15)
+      at(wire, (x1 + x2) / 2, 5.05 + dy, 13.55)
       wire.rotation.z = dy === 0 ? 0.012 : -0.012
       group.add(wire)
     }
   }
   for (const x of [-5.5, 5.8]) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 4.2, 7), plainMaterial('lamp-pole', 0x3c4046))
-    pole.position.set(x, 2.1, 6.25)
+    pole.position.set(x, 2.1, 7.4)
     group.add(pole)
     const arm = boxMesh(0.06, 0.06, 0.9, plainMaterial('lamp-pole', 0x3c4046))
-    at(arm, x, 4.18, 6.65)
+    at(arm, x, 4.18, 7.8)
     group.add(arm)
     const headMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 })
     const head = boxMesh(0.22, 0.09, 0.34, headMat)
-    at(head, x, 4.12, 7.05)
+    at(head, x, 4.12, 8.2)
     group.add(head)
     lampGlows.push(head)
     const light = new THREE.PointLight(0xffc478, 0, 11, 1.7)
-    light.position.set(x, 3.95, 7.05)
+    light.position.set(x, 3.95, 8.2)
     group.add(light)
     lampLights.push(light)
-    collider(colliders, x, 6.25, 0.3, 0.3, 3)
+    collider(colliders, x, 7.4, 0.3, 0.3, 3)
   }
 
   // Parked motorcycles + a becak-ish cart + crates and gallons outside.
   const parked: [number, number, number, number][] = [
-    [3.1, 5.7, 0.4, 0x8a2c26], [3.85, 5.85, -0.2, 0x2e4a8a], [-2.9, 5.75, 0.9, 0x222226],
+    [4.5, 5.2, 0.4, 0x8a2c26], [5.3, 5.35, -0.2, 0x2e4a8a], [-3.4, 5.6, 0.9, 0x222226],
   ]
   for (const [x, z, ry, color] of parked) {
     const m = motorcycle(color)
@@ -426,8 +434,8 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
 
   // Passing traffic: two riders looping the road, opposite lanes.
   const traffic = [
-    { obj: motorcycle(0x2e9e4f, 'Mas Ojek', 2), x: -16, z: 7.7, dir: 1, speed: 5.2 },
-    { obj: motorcycle(0xe6782e, 'Bu Rina', 5), x: 14, z: 9.5, dir: -1, speed: 4.4 },
+    { obj: motorcycle(0x2e9e4f, 'Mas Ojek', 2), x: -16, z: 8.9, dir: 1, speed: 5.2 },
+    { obj: motorcycle(0xe6782e, 'Bu Rina', 5), x: 14, z: 10.7, dir: -1, speed: 4.4 },
   ]
   for (const t of traffic) {
     t.obj.position.set(t.x, 0, t.z)
@@ -439,14 +447,16 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
     group.add(t.obj)
   }
 
-  // Pedestrians strolling the sidewalks.
+  // Pedestrians follow waypoint routes along the clear lanes only:
+  // near lane z 6.95, far lane z 12.7. Routes ping-pong at the ends and
+  // never cross walls, props or the road.
   const walkers = [
-    { p: buildPerson(0x8a5ab4, 'Bu Sari', 7), x: -9, z: 5.75, dir: 1, speed: 0.85, t: 0 },
-    { p: buildPerson(0x3a6fb4, 'Pak Dedi', 4), x: 8, z: 11.45, dir: -1, speed: 0.75, t: 2 },
-    { p: buildPerson(0xd9a441, 'Dik Rian', 1), x: 5, z: 5.8, dir: -1, speed: 1.05, t: 4 },
+    { p: buildPerson(0x8a5ab4, 'Bu Sari', 7), route: [[-11, 6.95], [11, 6.95]] as [number, number][], wp: 1, dir: 1, speed: 0.85, t: 0 },
+    { p: buildPerson(0x3a6fb4, 'Pak Dedi', 4), route: [[11, 12.7], [-11, 12.7]] as [number, number][], wp: 1, dir: 1, speed: 0.75, t: 2 },
+    { p: buildPerson(0xd9a441, 'Dik Rian', 1), route: [[11, 6.95], [-11, 6.95]] as [number, number][], wp: 1, dir: 1, speed: 1.05, t: 4 },
   ]
   for (const w of walkers) {
-    w.p.group.position.set(w.x, 0, w.z)
+    w.p.group.position.set(w.route[0][0] + w.t * 3, 0, w.route[0][1])
     group.add(w.p.group)
   }
 
@@ -477,7 +487,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       at(leg, 0, 0.06, lz)
       c.add(leg)
     }
-    c.position.set(-3.3 + i * 0.45, 0, 6.15 + (i % 2) * 0.25)
+    c.position.set(-3.3 + i * 0.45, 0, 5.9 + (i % 2) * 0.2)
     chickens.push(c)
     group.add(c)
   }
@@ -533,11 +543,24 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
     }
     for (const w of walkers) {
       w.t += dt
-      w.x += w.dir * w.speed * dt
-      if (w.x > 12) w.dir = -1
-      if (w.x < -12) w.dir = 1
-      w.p.group.position.x = w.x
-      w.p.group.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2
+      const target = w.route[w.wp]
+      const pos = w.p.group.position
+      const dx = target[0] - pos.x
+      const dz = target[1] - pos.z
+      const dist = Math.hypot(dx, dz)
+      if (dist < 0.1) {
+        // Ping-pong along the route.
+        w.wp += w.dir
+        if (w.wp >= w.route.length || w.wp < 0) {
+          w.dir *= -1
+          w.wp += w.dir * 2
+        }
+      } else {
+        const step = Math.min(dist, w.speed * dt)
+        pos.x += (dx / dist) * step
+        pos.z += (dz / dist) * step
+        w.p.group.rotation.y = Math.atan2(dx, dz)
+      }
       const swing = Math.sin(w.t * 7) * 0.55
       // Same garment rule as customers: short steps, no cloth pitch.
       const legSwing = w.p.garment ? swing * 0.2 : swing
