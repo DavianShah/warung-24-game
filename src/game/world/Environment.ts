@@ -375,7 +375,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   }
   // Sidewalks / shop forecourt (concrete slabs, slightly raised, no z-fight).
   // Near sidewalk z 4.5-7.5 (3.0 wide), far sidewalk z 12.1-13.3.
-  for (const [x, z, w, d] of [[0, 6.0, 30, 3.0], [0, 12.7, 30, 1.2]] as const) {
+  for (const [x, z, w, d] of [[0, 6.0, 36, 3.0], [0, 12.7, 36, 1.2]] as const) {
     const walk = boxMesh(w, 0.07, d, plainMaterial('sidewalk', 0xa89e8e))
     at(walk, x, 0.005, z)
     walk.receiveShadow = true
@@ -384,13 +384,14 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
 
   // Houses across the road + beside the warung.
   const houseDefs: [number, number, number, string, string][] = [
-    [-9.5, 16.0, 5.5, '#e8c9a8', '#8a4a38'],
-    [-4.2, 16.2, 4.6, '#b8d4c8', '#2e6b5e'],
-    [0.6, 16.1, 5, '#f2ddb8', '#a85a2e'],
-    [5.6, 16.2, 4.8, '#d8b8cc', '#7a3a5e'],
-    [10.4, 16.0, 5.2, '#bcd0e8', '#33507a'],
-    [-7.6, 3.1, 5, '#e8d8b0', '#6b5a2e'],
-    [6.2, 3.2, 5.2, '#c8e0d0', '#2e5e4a'],
+    // >=1.5 gaps between far houses; >=2 gap shop-to-side-buildings.
+    [-13, 16.0, 5, '#e8c9a8', '#8a4a38'],
+    [-6.5, 16.2, 4.6, '#b8d4c8', '#2e6b5e'],
+    [0, 16.1, 5, '#f2ddb8', '#a85a2e'],
+    [6.5, 16.2, 4.8, '#d8b8cc', '#7a3a5e'],
+    [13, 16.0, 5.2, '#bcd0e8', '#33507a'],
+    [-10.2, 3.1, 5, '#e8d8b0', '#6b5a2e'],
+    [7.4, 3.2, 5.2, '#c8e0d0', '#2e5e4a'],
   ]
   houseDefs.forEach(([x, z, w, baseCol, trim], i) => {
     const ry = z > 10 ? Math.PI : x < 0 ? Math.PI / 2 : -Math.PI / 2
@@ -455,15 +456,15 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   const cook = buildPerson(0xd9a441, 'Bu Warteg', 3)
   cook.group.position.set(0.5, 0, -0.85)
   warteg.add(cook.group)
-  at(warteg, -4.6, 0, 4.9)
+  at(warteg, -6.3, 0, 4.9) // edge -4.7: >2 gap from shop wall -2.64
   warteg.rotation.y = 0.12
   group.add(warteg)
-  collider(colliders, -4.6, 4.9, 2.8, 1.6, 2.4)
+  collider(colliders, -6.3, 4.9, 2.8, 1.6, 2.4)
 
   // Trees, poles with sagging wires, street lamps.
   const lampLights: THREE.PointLight[] = []
   const lampGlows: THREE.Mesh[] = []
-  for (const [x, z, s] of [[-7, 5.6, 0.78], [5.4, 5.6, 0.85], [-8.5, 13.6, 0.95], [8.8, 13.6, 0.85], [12.5, 5.7, 1], [-12.8, 5.7, 0.9]] as const) {
+  for (const [x, z, s] of [[ -8.2, 5.6, 0.78], [5.4, 5.6, 0.85], [-8.5, 13.6, 0.95], [8.8, 13.6, 0.85], [12.5, 5.7, 1], [-12.8, 5.7, 0.9]] as const) {
     group.add(tree(x, z, s))
     collider(colliders, x, z, 0.4, 0.4, 2.5)
   }
@@ -589,7 +590,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       at(leg, 0, 0.06, lz)
       c.add(leg)
     }
-    c.position.set(-3.3 + i * 0.45, 0, 5.9 + (i % 2) * 0.2)
+    c.position.set(-5.0 + i * 0.45, 0, 5.9 + (i % 2) * 0.2) // near moved warteg
     chickens.push(c)
     group.add(c)
   }
