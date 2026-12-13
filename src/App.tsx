@@ -4,6 +4,7 @@ import Crosshair from './components/Crosshair'
 import InteractPrompt from './components/InteractPrompt'
 import InventoryPanel from './components/InventoryPanel'
 import CounterPanel from './components/CounterPanel'
+import Hotbar from './components/Hotbar'
 import { CashHud, SaleToast } from './components/SaleToast'
 import AudioControls from './components/AudioControls'
 import TouchControls from './components/TouchControls'
@@ -86,6 +87,7 @@ export default function App() {
       {started && <Crosshair active={target !== null} />}
       {started && !paused && <InteractPrompt target={target} touch={touch} />}
       {started && <CashHud />}
+      {started && <Hotbar />}
       {started && <SaleToast />}
       {started && <AudioControls audio={gameRef.current?.audio ?? null} />}
       <DebugOverlay stats={stats} visible={debug} />
@@ -102,7 +104,8 @@ export default function App() {
         <CounterPanel
           order={frontOrder}
           queueLength={queueLength}
-          onCheckout={() => gameRef.current?.service.checkout() ?? { ok: false, reason: 'no-customer' } as CheckoutResult}
+          canCheckout={gameRef.current?.service.canCheckout() ?? false}
+          onCheckout={() => gameRef.current?.service.checkout() ?? ({ ok: false, reason: 'no-customer' } as CheckoutResult)}
           onClose={closePanel}
         />
       ) : (

@@ -38,23 +38,28 @@ export class ServiceSystem {
     return compareDelivery(order.order)
   }
 
-  /** Readiness: only a perfect match can be paid. */
+  /**
+   * Whether the front customer can be paid right now: they must be at the
+   * counter (not still walking in) and the carried goods must match the
+   * order exactly. This is the single rule behind both the pay button and
+   * the checkout itself, so they can never disagree.
+   */
   canCheckout(): boolean {
     const order = this.currentOrder()
     if (!order) return false
-    if (order.phase !== 'SERVING' && order.phase !== 'READY_FOR_CHECKOUT') return false
+    if (order.phase === 'ARRIVING' || order.phase === 'WAITING') return false
     return this.deliveryStatus().status === 'match'
   }
 
   /**
-   * Hand the basket to the customer and complete the sale.
+   * Hand the carried goods to the customer and complete the sale.
    * Never updates cash or stock unless the delivery is exactly right.
    */
   checkout(): CheckoutResult {
     const front = this.customers.front
     const order = front?.order
     if (!front || !order) return { ok: false, reason: 'no-customer' }
-    if (order.phase !== 'SERVING' && order.phase !== 'READY_FOR_CHECKOUT') {
+    if (order.phase === 'ARRIVING' || order.phase === 'WAITING') {
       return { ok: false, reason: 'not-ready' }
     }
     const status = this.deliveryStatus()

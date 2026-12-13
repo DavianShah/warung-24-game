@@ -64,8 +64,6 @@ export interface GameState {
   version: number
   /** Cash on hand, in rupiah */
   cash: number
-  /** Stock in the back storage, per product id */
-  storage: Record<string, number>
   /** Units on each fixture, per fixture id -> product id -> count */
   fixtures: Record<string, ShelfStock>
   /** Completed transactions, newest first */
@@ -73,14 +71,9 @@ export interface GameState {
   player: { x: number; z: number; yaw: number; pitch: number }
 }
 
-/** Max units a product can hold in storage. */
-export const STORAGE_CAPACITY = 60
 export const STARTING_CASH = 150000
 
 function defaultState(): GameState {
-  const storage: Record<string, number> = {}
-  for (const p of PRODUCTS) storage[p.id] = 24
-
   const fixtures: Record<string, ShelfStock> = {}
   for (const f of FIXTURES) {
     const stock: ShelfStock = {}
@@ -94,7 +87,6 @@ function defaultState(): GameState {
   return {
     version: SAVE_VERSION,
     cash: STARTING_CASH,
-    storage,
     fixtures,
     sales: [],
     player: { x: 0, z: 0.6, yaw: 0, pitch: 0 },
@@ -118,14 +110,6 @@ function loadState(): GameState {
       base.sales = parsed.sales
         .filter((s) => s && typeof s.productId === 'string' && isFiniteNumber(s.total))
         .slice(0, 30)
-    }
-    if (parsed.storage && typeof parsed.storage === 'object') {
-      for (const p of PRODUCTS) {
-        const v = parsed.storage[p.id]
-        if (isFiniteNumber(v)) {
-          base.storage[p.id] = Math.max(0, Math.min(STORAGE_CAPACITY, Math.floor(v)))
-        }
-      }
     }
     if (parsed.fixtures && typeof parsed.fixtures === 'object') {
       for (const f of FIXTURES) {
@@ -201,42 +185,25 @@ export function resetProgress(): void {
   saveNow()
 }
 
-/** Move units from storage onto a fixture (the "restock" action). */
-export function restock(fixtureId: string, productId: string, amount = 1): number {
-  let moved = 0
+/**
+ * Fill a shelf from the agent, paying the purchase price per unit.
+ * All or nothing: if the cash or the shelf room is short, nothing changes.
+ * Returns how many units were bought.
+ */
+export function refillShelf(fixtureId: string, productId: string, amount: number): number {
+  const fixture = FIXTURES.find((f) => f.id === fixtureId)
+  const product = PRODUCTS.find((p) => p.id === productId)
+  if (!fixture || !product) return 0
+  const current = state.fixtures[fixtureId]?.[productId] ?? 0
+  const room = Math.max(0, fixture.capacity - current)
+  const affordable = Math.floor(state.cash / Math.max(1, product.cost))
+  const bought = Math.max(0, Math.min(Math.floor(amount), room, affordable))
+  if (bought === 0) return 0
   update((draft) => {
-    const shelf = draft.fixtures[fixtureId]
-    if (!shelf) return
-    const current = shelf[productId] ?? 0
-    const fixtureCap = FIXTURES.find((f) => f.id === fixtureId)?.capacity ?? 0
-    const room = Math.max(0, fixtureCap - current)
-    const available = draft.storage[productId] ?? 0
-    moved = Math.max(0, Math.min(amount, room, available))
-    shelf[productId] = current + moved
-    draft.storage[productId] = available - moved
+    draft.fixtures[fixtureId][productId] = current + bought
+    draft.cash -= bought * product.cost
   })
-  return moved
-}
-
-/** Set an exact count on a shelf, trading the difference with storage. */
-export function setShelfCount(fixtureId: string, productId: string, next: number): void {
-  update((draft) => {
-    const shelf = draft.fixtures[fixtureId]
-    if (!shelf) return
-    const current = shelf[productId] ?? 0
-    const fixtureCap = FIXTURES.find((f) => f.id === fixtureId)?.capacity ?? 0
-    const clamped = Math.max(0, Math.min(fixtureCap, Math.floor(next)))
-    const diff = clamped - current
-    const storage = draft.storage[productId] ?? 0
-    if (diff > 0) {
-      const take = Math.min(diff, storage)
-      shelf[productId] = current + take
-      draft.storage[productId] = storage - take
-    } else if (diff < 0) {
-      shelf[productId] = clamped
-      draft.storage[productId] = Math.min(STORAGE_CAPACITY, storage - diff)
-    }
-  })
+  return bought
 }
 
 let saleId = 1

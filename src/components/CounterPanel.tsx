@@ -8,6 +8,8 @@ import type { CheckoutResult } from '../game/ServiceSystem'
 interface Props {
   order: CustomerOrder | null
   queueLength: number
+  /** Same rule the checkout enforces, so the button never lies. */
+  canCheckout: boolean
   onCheckout: () => CheckoutResult
   onClose: () => void
 }
@@ -16,7 +18,7 @@ interface Props {
  * Counter panel: the customer's order, what the shopkeeper has collected,
  * the match status and the payment action.
  */
-export default function CounterPanel({ order, queueLength, onCheckout, onClose }: Props) {
+export default function CounterPanel({ order, queueLength, canCheckout, onCheckout, onClose }: Props) {
   const [, force] = useState(0)
   const [result, setResult] = useState<CheckoutResult | null>(null)
 
@@ -178,7 +180,7 @@ export default function CounterPanel({ order, queueLength, onCheckout, onClose }
                 {statusText}
               </div>
               <button
-                disabled={comparison.status !== 'match'}
+                disabled={!canCheckout}
                 onClick={() => setResult(onCheckout())}
                 className="mt-2 w-full rounded-md bg-warung-amber px-3 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-neutral-500"
               >

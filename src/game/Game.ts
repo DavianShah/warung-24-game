@@ -13,7 +13,7 @@ import { ServiceSystem } from './ServiceSystem'
 import { AudioSystem } from './audio/AudioSystem'
 import { getState, subscribe, update } from './state'
 import type { CustomerOrder, ShelfStock } from './state'
-import { subscribeBasket, getBasket } from './serving'
+import { subscribeBasket, getSlots } from './serving'
 import { productPile } from './world/props'
 import { PRODUCT_MAP } from './products'
 import { DitherPass } from './DitherPass'
@@ -175,7 +175,7 @@ export class Game {
     this.input.look.y -= dy * 0.005
   }
 
-  /** Rebuild the 3D product pile on the counter from the serving basket. */
+  /** Rebuild the 3D product pile on the counter from the carried slots. */
   private redrawTray(): void {
     if (!this.counterTray) return
     if (this.trayPile) {
@@ -185,9 +185,9 @@ export class Game {
       })
       this.trayPile = null
     }
-    const items = getBasket().flatMap((line) => {
-      const p = PRODUCT_MAP[line.productId]
-      return p ? Array.from({ length: line.qty }, () => ({ color: p.color, accent: p.accent })) : []
+    const items = getSlots().flatMap((slot) => {
+      const p = slot ? PRODUCT_MAP[slot.productId] : undefined
+      return p && slot ? Array.from({ length: slot.qty }, () => ({ color: p.color, accent: p.accent })) : []
     })
     if (items.length === 0) return
     this.trayPile = productPile(items, 5, 0.085)
