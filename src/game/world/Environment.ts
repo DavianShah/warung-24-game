@@ -236,8 +236,9 @@ function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
     tube([-0.52, 0.3, sz * 0.09], [-0.38, 0.68, sz * 0.1], 0.024, chrome)
   }
   if (riderName) {
-    const rider = buildPerson(0x2e9e4f, riderName, seed, false) // seated pose: primitive rider
-    rider.group.position.set(-0.22, 0.02, 0)
+    const rider = buildPerson(0x2e9e4f, riderName, seed, true) // rigged, seated bone pose
+    rider.group.position.set(-0.22, -0.16, 0)
+    g.userData.rider = rider
     rider.group.rotation.y = Math.PI / 2
     rider.legs[0].rotation.x = -1.35
     rider.legs[1].rotation.x = -1.35
@@ -618,6 +619,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       // No dir multiplier: opposite-lane bikes are flipped with rotation.y,
       // so local forward is +x in both lanes.
       for (const w of t.obj.userData.wheels as THREE.Group[]) w.rotation.z -= t.speed * dt / 0.26
+      ;(t.obj.userData.rider as { update: (dt: number, moving: boolean) => void } | undefined)?.update(dt, false)
       ;(t.obj.userData.beam as THREE.PointLight).intensity = night * 9
     }
     for (const w of walkers) {

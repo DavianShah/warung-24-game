@@ -309,7 +309,7 @@ export interface PersonHandle {
  * identical on screen) with the procedural person as instant fallback
  * while models load or if loading fails.
  */
-export function buildPerson(shirtColor: number, name: string, seed = 0, riggedAllowed = true): PersonHandle {
+export function buildPerson(shirtColor: number, name: string, seed = 0, seated = false): PersonHandle {
   const primitive = buildPrimitivePerson(shirtColor, name, seed)
   const cfg = pickCharacter(name, seed)
   const group = new THREE.Group()
@@ -317,16 +317,14 @@ export function buildPerson(shirtColor: number, name: string, seed = 0, riggedAl
   let rigged: ReturnType<typeof buildRiggedPerson> = null
   const swap = (): void => {
     if (rigged) return
-    rigged = buildRiggedPerson(cfg)
+    rigged = buildRiggedPerson(cfg, seated)
     if (rigged) {
       group.remove(primitive.group)
       group.add(rigged.group)
     }
   }
-  if (riggedAllowed) {
-    void preloadCharacters().then(swap)
-    onCharactersReady(swap)
-  }
+  void preloadCharacters().then(swap)
+  onCharactersReady(swap)
   return {
     group,
     legs: primitive.legs,
