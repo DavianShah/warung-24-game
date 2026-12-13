@@ -265,12 +265,17 @@ export function gallonWater(hasWater = true): THREE.Group {
   const bodyMat = hasWater
     ? new THREE.MeshLambertMaterial({ color: 0x9fd0e8, transparent: true, opacity: 0.85 })
     : new THREE.MeshLambertMaterial({ color: 0xcfe4ee, transparent: true, opacity: 0.55 })
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.34, 10), bodyMat)
-  at(body, 0, 0.17, 0)
+  // Lathed profile: ribbed body, shoulder, neck - one piece, like a real
+  // galon, instead of a plain cylinder with a cone on top.
+  const profile: [number, number][] = [
+    [0, 0], [0.13, 0], [0.15, 0.03], [0.14, 0.12], [0.15, 0.15],
+    [0.14, 0.18], [0.15, 0.3], [0.11, 0.37], [0.045, 0.41], [0.045, 0.45],
+  ]
+  const body = new THREE.Mesh(
+    new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 20),
+    bodyMat,
+  )
   group.add(body)
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 0.1, 8), bodyMat)
-  at(neck, 0, 0.39, 0)
-  group.add(neck)
   const cap = new THREE.Mesh(
     new THREE.CylinderGeometry(0.052, 0.052, 0.05, 8),
     new THREE.MeshLambertMaterial({ color: 0x2f6fd4 }),
