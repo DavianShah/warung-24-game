@@ -32,7 +32,7 @@ export class Player {
     // A save from an older layout (or a hand-edited one) must never spawn
     // the player inside a shelf or outside the shop bounds.
     let x = Math.max(-11, Math.min(11, pose.x))
-    let z = Math.max(-4.2, Math.min(11, pose.z))
+    let z = Math.max(-4.2, Math.min(13, pose.z))
     // Old-layout saves may sit inside the etalase row; reset to spawn.
     if (z > 3.3 && z < 4.45 && x < 1.5) {
       x = 0
@@ -97,7 +97,7 @@ export class Player {
     // Walkable: the shop interior, through the front opening, and the
     // kampung street/sidewalks outside. Walls and houses are colliders.
     const inShop = probe.min.x > -2.45 && probe.max.x < 2.45 && probe.min.z > -4.45 && probe.max.z < 4.7
-    const outside = probe.min.x > -11.5 && probe.max.x < 11.5 && probe.min.z > 4.2 && probe.max.z < 11.4
+    const outside = probe.min.x > -11.5 && probe.max.x < 11.5 && probe.min.z > 4.2 && probe.max.z < 13.2
     const inBounds = inShop || outside
     // Camera-height check so tall-but-low props (counters) do not block the view.
     const blocked = this.colliders.some((box) => box.max.y > 0.4 && box.intersectsBox(probe))

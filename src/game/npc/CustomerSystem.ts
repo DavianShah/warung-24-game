@@ -25,6 +25,8 @@ export interface CustomerActor {
   /** Daster skirt / sarung pivot that sways with the walk cycle. */
   garment: THREE.Object3D | null
   target: THREE.Vector3
+  /** Waypoints along the pedestrian lane, then to the etalase. */
+  path: THREE.Vector3[]
   walkTime: number
   idleTime: number
   /** Personal walking speed, m/s. */
@@ -64,7 +66,7 @@ const SHIRT_COLORS = [0x3a6fb4, 0xb44a3a, 0x4f8f6a, 0xd9a441, 0x8a5ab4, 0xd97a8a
 /** Queue positions OUTSIDE the etalase row, ordering across the glass. */
 const COUNTER_SPOT = new THREE.Vector3(-0.45, 0, 4.85)
 const QUEUE_SPACING = 0.8
-const DOOR_SPOT = new THREE.Vector3(-0.45, 0, 5.7)
+const DOOR_SPOT = new THREE.Vector3(-0.45, 0, 6.95) // on the pedestrian lane
 
 const SKIN_TONES = ['#c98e64', '#b57a4e', '#a06a42', '#d29c72']
 const HIJAB_COLORS = ['#7a4a8a', '#2e7f86', '#c95a7a', '#3a6fb4', '#8a6a2e']
@@ -354,7 +356,7 @@ export class CustomerSystem {
     const shirt = SHIRT_COLORS[Math.floor(this.rand() * SHIRT_COLORS.length)]
     const name = NAMES[this.nameIndex % NAMES.length]
     const person = buildPerson(shirt, name, this.nameIndex)
-    person.group.position.set(DOOR_SPOT.x + (this.rand() - 0.5) * 2.4, 0, DOOR_SPOT.z + this.rand() * 0.6)
+    person.group.position.set((this.rand() - 0.5) * 11, 0, DOOR_SPOT.z)
     this.scene.add(person.group)
 
     const { order, total } = this.makeOrder()
@@ -392,6 +394,7 @@ export class CustomerSystem {
       head: person.head,
       garment: person.garment,
       target: this.slotPosition(slot),
+      path: [DOOR_SPOT.clone(), this.slotPosition(slot)],
       walkTime: 0,
       speed: 0.85 + this.rand() * 0.35,
       idleTime: this.rand() * 10,
@@ -490,8 +493,10 @@ export class CustomerSystem {
       const pos = a.group.position
       const step = dt * a.speed
 
+      if (a.path.length > 0) a.target.copy(a.path[0])
       if (!a.leaving) {
-        const arrived = moveToward(pos, a.target, step)
+        const arrived = moveToward(pos, a.target, step) && a.path.length <= 1
+        if (a.path.length > 0 && pos.distanceTo(a.path[0]) < 0.05) a.path.shift()
         if (arrived) {
           if (a.order.phase === 'ARRIVING') {
             a.order.phase = a.slot === 0 ? 'ORDERING' : 'WAITING'
@@ -500,7 +505,7 @@ export class CustomerSystem {
           // Face the shopkeeper (toward the counter, -z side).
           a.group.rotation.y = Math.atan2(COUNTER_SPOT.x - pos.x, 3.875 - pos.z)
         }
-      } else if (moveToward(pos, a.target, step)) {
+      } else if (this.followPath(a, pos, step)) {
         this.scene.remove(a.group)
         this.actors = this.actors.filter((x) => x !== a)
         this.compactQueue()
@@ -559,9 +564,17 @@ export class CustomerSystem {
     }
   }
 
+  /** Move along waypoints; true when the final waypoint is reached. */
+  private followPath(a: CustomerActor, pos: THREE.Vector3, step: number): boolean {
+    const arrived = moveToward(pos, a.target, step)
+    if (arrived && a.path.length > 0) a.path.shift()
+    return arrived && a.path.length === 0
+  }
+
   private startLeaving(a: CustomerActor): void {
     a.leaving = true
-    a.target.set(DOOR_SPOT.x + (this.rand() - 0.5) * 2, 0, 6.6)
+    a.path = [DOOR_SPOT.clone(), new THREE.Vector3((this.rand() - 0.5) * 11, 0, DOOR_SPOT.z)]
+    a.target.copy(a.path[0])
     if (a.order.phase !== 'CANCELLED' && a.order.phase !== 'COMPLETED') {
       a.order.phase = 'LEAVING'
     }

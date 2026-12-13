@@ -8,7 +8,7 @@ import { Input } from './input'
 import { Player } from './Player'
 import { InteractionSystem, type HitInteractable } from './InteractionSystem'
 import { buildShop } from './world/Shop'
-import { buildEnvironment, type Environment } from './world/Environment'
+import { buildEnvironment, PEDESTRIAN_LANES, type Environment } from './world/Environment'
 import { CustomerSystem } from './npc/CustomerSystem'
 import { ServiceSystem } from './ServiceSystem'
 import { AudioSystem } from './audio/AudioSystem'
@@ -74,6 +74,7 @@ export class Game {
   private trayPile: THREE.Group | null = null
   customers: CustomerSystem
   environment: Environment
+  private debugGroup: THREE.Group
   /** In-game time of day, hours. Starts at 09:00. */
   hours = 9
   /** True when the free cursor is showing instead of pointer-lock look. */
@@ -133,6 +134,29 @@ export class Game {
 
     this.input = new Input(canvas)
     this.player = new Player([...shop.colliders, ...this.environment.colliders])
+    // F3 debug view: collider boxes (red) + pedestrian/customer paths (green).
+    this.debugGroup = new THREE.Group()
+    for (const box of [...shop.colliders, ...this.environment.colliders]) {
+      this.debugGroup.add(new THREE.Box3Helper(box, 0xff3333))
+    }
+    for (const lane of PEDESTRIAN_LANES) {
+      const pts = lane.map(([x, z]) => new THREE.Vector3(x, 0.06, z))
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(pts),
+        new THREE.LineBasicMaterial({ color: 0x33ff66 }),
+      )
+      this.debugGroup.add(line)
+      for (const p of pts) {
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.07, 8, 6),
+          new THREE.MeshBasicMaterial({ color: 0x33ff66 }),
+        )
+        dot.position.copy(p)
+        this.debugGroup.add(dot)
+      }
+    }
+    this.debugGroup.visible = false
+    this.scene.add(this.debugGroup)
     this.player.restore(state.player)
     this.interaction = new InteractionSystem(shop.interactables)
     this.customers = new CustomerSystem(this.scene, {
@@ -170,6 +194,11 @@ export class Game {
     if (import.meta.env.DEV) {
       ;(window as unknown as { __warung?: Game }).__warung = this
     }
+  }
+
+  /** F3 debug view: colliders + NPC paths. */
+  setDebugVisible(visible: boolean): void {
+    this.debugGroup.visible = visible
   }
 
   private onCanvasMouseMove = (e: MouseEvent): void => {
