@@ -233,12 +233,29 @@ export function buildRiggedPerson(cfg: CharacterConfig, seated = false): RiggedP
     // Thighs forward, knees bent so feet land on the footrests, torso
     // leaning in, arms reaching the grips. No mixer runs while riding,
     // so nothing can override the pose.
+    // Bones live in Blender Z-up space (armature -90deg X), so Euler
+    // rotation.x twists around the limb instead of pitching it — that
+    // left riders standing through the bike. Rotate around the
+    // character-space X/Z axes via quaternions instead.
+    group.updateMatrixWorld(true)
     const pose = (name: string, x: number, z = 0): void => {
       const bone = group.getObjectByName(name)
-      if (bone) {
-        bone.rotation.x += x
-        bone.rotation.z += z
+      if (!bone || !bone.parent) return
+      const parentQ = new THREE.Quaternion()
+      bone.parent.getWorldQuaternion(parentQ)
+      const groupQ = new THREE.Quaternion()
+      group.getWorldQuaternion(groupQ)
+      const toLocal = parentQ.clone().invert()
+      for (const [axis, angle] of [
+        [new THREE.Vector3(1, 0, 0), x],
+        [new THREE.Vector3(0, 0, 1), z],
+      ] as const) {
+        if (!angle) continue
+        const worldAxis = axis.clone().applyQuaternion(groupQ)
+        const q = new THREE.Quaternion().setFromAxisAngle(worldAxis, angle)
+        bone.quaternion.copy(toLocal.clone().multiply(q).multiply(parentQ).multiply(bone.quaternion))
       }
+      bone.updateMatrixWorld(true)
     }
     pose('UpperLeg.L', -1.3, 0.14)
     pose('UpperLeg.R', -1.3, -0.14)
