@@ -43,20 +43,20 @@ export class Input {
     return document.pointerLockElement === this.target
   }
 
-  requestPointerLock(): void {
+  requestPointerLock(onRejected?: () => void): void {
     if (this.isTouch) return
     try {
       const result = this.target.requestPointerLock() as unknown
       // Older browsers return undefined, newer ones return a Promise.
       if (result && typeof (result as Promise<void>).catch === 'function') {
         ;(result as Promise<void>).catch(() => {
-          // Pointer lock can be refused (e.g. unsecured context or an
-          // embedded document). The game must keep working: mouse look
-          // simply stays off and the HUD hint explains how to retry.
+          // Refused (e.g. re-locking too quickly after Esc): the caller
+          // shows the "Klik untuk lanjut" overlay so one click retries.
+          onRejected?.()
         })
       }
     } catch {
-      // Same reasoning: never let pointer lock break the game.
+      onRejected?.()
     }
   }
 
