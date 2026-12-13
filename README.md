@@ -172,3 +172,10 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   accessories on Head/Hips bones. No two identical configs on screen.
 - Primitive people remain as instant load fallback; motorcycle riders stay
   primitive until a seated pose exists (Task 4).
+
+### Motorcycles
+- Original rounded underbone (bebek) build: curved leg shield, step-through
+  floorboard, spoked wheels (12 spokes, spinning in traffic), twin front
+  fork, handlebars with mirrors, long seat, tapered exhaust, fenders,
+  indicators. No brand logos or model replica. Parked bikes lean on a side
+  stand.
