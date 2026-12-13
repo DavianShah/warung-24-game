@@ -539,16 +539,17 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       w.p.group.position.x = w.x
       w.p.group.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2
       const swing = Math.sin(w.t * 7) * 0.55
-      const legSwing = w.p.garment ? swing * 0.55 : swing
+      // Same garment rule as customers: short steps, no cloth pitch.
+      const legSwing = w.p.garment ? swing * 0.2 : swing
       w.p.legs[0].rotation.x = legSwing
       w.p.legs[1].rotation.x = -legSwing
       if (w.p.garment) {
-        w.p.garment.rotation.x = swing * 0.32
+        w.p.garment.rotation.x = 0
         w.p.garment.rotation.z = Math.cos(w.t * 7) * 0.05
       }
       w.p.arms[0].rotation.x = -swing * 0.7
       w.p.arms[1].rotation.x = swing * 0.7
-      w.p.group.position.y = Math.abs(Math.sin(w.t * 7)) * 0.03
+      w.p.group.position.y = Math.abs(Math.sin(w.t * 7)) * 0.02
     }
     chickens.forEach((c, i) => {
       c.rotation.y = Math.sin(elapsed * 0.7 + i * 2.1) * 1.2

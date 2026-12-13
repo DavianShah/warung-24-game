@@ -520,21 +520,26 @@ export class CustomerSystem {
       // Walk cycle while moving; subtle idle sway when standing.
       const moving = pos.distanceToSquared(a.target) > 0.02
       if (moving) {
+        // Face where we are walking; arrival code turns them to the counter.
+        a.group.rotation.y = Math.atan2(a.target.x - pos.x, a.target.z - pos.z)
         a.walkTime += dt * 8
         const swing = Math.sin(a.walkTime) * 0.5
-        // Under a daster/sarung the legs take shorter steps and the cloth
-        // itself swings with them, so feet never poke out of a frozen skirt.
-        const legSwing = a.garment ? swing * 0.55 : swing
+        // Under a daster/sarung the legs take very short steps and the cloth
+        // does not pitch: rotating it with one leg makes the other foot poke
+        // through the opposite side. Sway + bob sell the motion instead.
+        const legSwing = a.garment ? swing * 0.2 : swing
         a.legs[0].rotation.x = legSwing
         a.legs[1].rotation.x = -legSwing
         a.arms[0].rotation.x = -swing * 0.7
         a.arms[1].rotation.x = swing * 0.7
+        a.group.position.y = Math.abs(Math.sin(a.walkTime)) * 0.02
         if (a.garment) {
-          a.garment.rotation.x = swing * 0.32
+          a.garment.rotation.x = 0
           a.garment.rotation.z = Math.cos(a.walkTime) * 0.05
         }
       } else {
         a.walkTime = 0
+        a.group.position.y = 0
         a.idleTime += dt
         // Breathe: tiny torso bob and head turn, so they never look frozen.
         a.torso.position.y = 1.08 + Math.sin(a.idleTime * 1.8) * 0.008
