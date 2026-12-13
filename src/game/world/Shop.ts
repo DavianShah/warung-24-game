@@ -381,7 +381,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   // Gallon water stacked beside the outdoor kulkas (galon isi ulang).
   for (let i = 0; i < 3; i++) {
     const galon = gallonWater(i < 2)
-    at(galon, 3.55, 0, 4.7 + i * 0.34)
+    at(galon, -1.12, 0, 4.7 + i * 0.34) // beside fridge, clear of customer spot
     group.add(galon)
   }
 
@@ -436,7 +436,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   // Kulkas outside at the front-right corner, beside the access door,
   // glass facing the street like a real warung drink fridge.
   const fridge = buildFridge(stock['kulkas']?.['air-mineral'] ?? 0, slots)
-  at(fridge, 2.95, 0, 4.85)
+  at(fridge, -1.75, 0, 4.85) // front-left, under awning, glass to street
   group.add(fridge)
   markInteractable(fridge, { id: 'kulkas', kind: 'fridge', label: 'Kulkas Minuman' })
   pendingColliders.push(fridge)
@@ -642,8 +642,8 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
 
   // Plastic chairs outside, where customers wait / neighbours nongkrong.
   for (const [x, z, ry, color] of [
-    [-1.95, D / 2 + 0.85, -0.4, 0xc93a2e],
-    [-2.45, D / 2 + 0.6, -0.9, 0x2e7fc2],
+    [-3.1, D / 2 + 0.85, -0.4, 0xc93a2e], // clear of front-left fridge
+    [-3.55, D / 2 + 0.6, -0.9, 0x2e7fc2],
   ] as const) {
     const chair = new THREE.Group()
     const mat = plainMaterial(`chair-${color}`, color)
