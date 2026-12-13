@@ -52,8 +52,6 @@ import {
   priceTagMaterial,
   productMaterial,
   signTextureMaterial,
-  asphaltMaterial,
-  streetGlowMaterial,
   wallMaterial,
   woodMaterial,
 } from './materials'
@@ -161,6 +159,15 @@ function addCollider(colliders: THREE.Box3[], obj: THREE.Object3D, pad = 0.02): 
   colliders.push(box)
 }
 
+function collider(list: THREE.Box3[], x: number, z: number, w: number, d: number): void {
+  list.push(
+    new THREE.Box3(
+      new THREE.Vector3(x - w / 2, 0, z - d / 2),
+      new THREE.Vector3(x + w / 2, 3, z + d / 2),
+    ),
+  )
+}
+
 export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const group = new THREE.Group()
   const interactables: THREE.Object3D[] = []
@@ -181,6 +188,8 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   // ---------------------------------------------------------------- shell
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMaterial())
   floor.rotation.x = -Math.PI / 2
+  floor.position.y = 0.001
+  floor.receiveShadow = true
   group.add(floor)
 
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(W, D), ceilingMaterial())
@@ -228,56 +237,18 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
 
   // Threshold strip.
   const threshold = boxMesh(W - 2.4, 0.02, 0.3, plainMaterial('threshold', 0x6f6a62))
-  at(threshold, 0, 0.01, D / 2 - 0.15)
+  at(threshold, 0, 0.02, D / 2 - 0.15)
   group.add(threshold)
 
-  // ------------------------------------------------------------ the street
-  // A strip of kampung road outside: asphalt, a warm pool of light spilling
-  // out of the shop, and a neighbor wall across the way. Sells "open at night".
-  const street = new THREE.Mesh(new THREE.PlaneGeometry(7, 5), asphaltMaterial())
-  street.rotation.x = -Math.PI / 2
-  at(street, 0, -0.02, D / 2 + 2.5)
-  group.add(street)
-
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 4), streetGlowMaterial())
-  glow.rotation.x = -Math.PI / 2
-  at(glow, 0, -0.01, D / 2 + 1.9)
-  group.add(glow)
-
-  const opposite = new THREE.Mesh(new THREE.PlaneGeometry(9, 3.2), wallMaterial())
-  at(opposite, 0, 1.6, D / 2 + 4.9)
-  opposite.rotation.y = Math.PI
-  group.add(opposite)
-
-  // A dark utility pole with a single sagging wire across the street.
-  const pole = boxMesh(0.12, 4.2, 0.12, plainMaterial('pole', 0x3c3a36))
-  at(pole, 2.7, 2.1, D / 2 + 2.4)
-  group.add(pole)
-  const wire = boxMesh(5.4, 0.015, 0.015, plainMaterial('wire', 0x1c1b19))
-  at(wire, 0, 3.7, D / 2 + 2.4)
-  wire.rotation.z = 0.06
-  group.add(wire)
-
-  // Parked motorbike silhouette (boxes only, reads at a glance).
-  const bike = new THREE.Group()
-  const bikeBody = boxMesh(0.5, 0.22, 0.16, plainMaterial('bike', 0x8a2c26))
-  at(bikeBody, 0, 0.42, 0)
-  bike.add(bikeBody)
-  const bikeSeat = boxMesh(0.32, 0.1, 0.18, plainMaterial('bike-seat', 0x1e1d1c))
-  at(bikeSeat, -0.05, 0.58, 0)
-  bike.add(bikeSeat)
-  for (const wx of [-0.26, 0.26]) {
-    const wheel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2, 0.2, 0.06, 10),
-      plainMaterial('tyre', 0x141414),
-    )
-    wheel.rotation.z = Math.PI / 2
-    at(wheel, wx, 0.2, 0)
-    bike.add(wheel)
-  }
-  at(bike, -1.9, 0, D / 2 + 1.3)
-  bike.rotation.y = 0.5
-  group.add(bike)
+  // The street/kampung now lives in Environment.ts (houses, road, life,
+  // day/night). The shop shell only owns the interior + front opening.
+  // Front wall strips block walking through the wall beside the opening.
+  collider(colliders, -1.9, D / 2, 1.2, 0.24)
+  collider(colliders, 1.9, D / 2, 1.2, 0.24)
+  // Side/back walls as colliders so the expanded outdoor bounds stay honest.
+  collider(colliders, -W / 2 - 0.1, 0, 0.2, D)
+  collider(colliders, W / 2 + 0.1, 0, 0.2, D)
+  collider(colliders, 0, -D / 2 - 0.1, W, 0.2)
 
   // ------------------------------------------------------------- shelves
   const shelfFixtures = FIXTURES.filter((f) => f.kind === 'shelf')
@@ -790,6 +761,110 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     inst.frustumCulled = false
     group.add(inst)
   })
+
+  // ------------------------------------------------------- v3: kill the empty
+  // The room is 5x9 m and read as a warehouse. Fill the middle and back so
+  // every sightline hits stock: centre gondola, back-wall cubbies, floor
+  // piles, ceiling beams with more hanging rows.
+  const gondola = new THREE.Group()
+  for (const side of [-1, 1]) {
+    const unit = shelfUnit(2.6, 1.55, 0.34, 4, plainMaterial('shelf-green-dark', 0x14532d), plainMaterial('shelf-green', 0x1e7a4f))
+    at(unit, 0, 0, side * 0.19)
+    if (side < 0) unit.rotation.y = Math.PI
+    gondola.add(unit)
+    // Horizontal piles per level: stacked packets, colour-blocked by row.
+    const pilePids = ['mie-instan', 'biskuit', 'keripik', 'kopi-sachet']
+    pilePids.forEach((pid, level) => {
+      const y = 0.16 + level * 0.42
+      const inst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.17, 0.045, 0.24),
+        productMaterial(PRODUCT_MAP[pid]),
+        36,
+      )
+      const m = new THREE.Matrix4()
+      const q = new THREE.Quaternion()
+      const e = new THREE.Euler()
+      let idx = 0
+      for (let col = 0; col < 9; col++) {
+        for (let stack = 0; stack < 4; stack++) {
+          e.set(0, (side > 0 ? 0 : Math.PI) + ((col + stack) % 3 - 1) * 0.05, 0)
+          q.setFromEuler(e)
+          m.compose(
+            new THREE.Vector3(-1.12 + col * 0.28, y + stack * 0.048, side * 0.36),
+            q,
+            new THREE.Vector3(1, 1, 1),
+          )
+          inst.setMatrixAt(idx++, m)
+        }
+      }
+      inst.instanceMatrix.needsUpdate = true
+      inst.frustumCulled = false
+      gondola.add(inst)
+    })
+  }
+  at(gondola, -0.55, 0, -1.15)
+  gondola.rotation.y = Math.PI / 2
+  group.add(gondola)
+  pendingColliders.push(gondola)
+
+  // Back-wall cubbies flanking the curtained door, packed with piles.
+  for (const bx of [-1.65, 1.65]) {
+    const unit = shelfUnit(1.5, 2.2, 0.36, 5, plainMaterial('shelf-green-dark', 0x14532d), plainMaterial('shelf-green', 0x1e7a4f))
+    at(unit, bx, 0, -D / 2 + 0.24)
+    group.add(unit)
+    pendingColliders.push(unit)
+    const pids = ['deterjen', 'sabun', 'minyak-goreng', 'biskuit', 'mie-instan']
+    pids.forEach((pid, level) => {
+      const inst = new THREE.InstancedMesh(
+        new THREE.BoxGeometry(0.16, 0.23, 0.05),
+        productMaterial(PRODUCT_MAP[pid]),
+        14,
+      )
+      const m = new THREE.Matrix4()
+      for (let i = 0; i < 14; i++) {
+        m.makeTranslation(bx - 0.62 + (i % 7) * 0.2, 0.28 + level * 0.44 + Math.floor(i / 7) * 0.02, -D / 2 + 0.42)
+        inst.setMatrixAt(i, m)
+      }
+      inst.instanceMatrix.needsUpdate = true
+      inst.frustumCulled = false
+      group.add(inst)
+    })
+  }
+
+  // Ceiling beams + extra hanging rows down the middle of the shop.
+  for (const bz of [-2.6, -0.6, 1.4]) {
+    const beam = boxMesh(W, 0.14, 0.16, woodMaterial())
+    at(beam, 0, H - 0.22, bz)
+    group.add(beam)
+    for (const hx of [-1.5, -0.5, 0.5, 1.5]) {
+      const strip = clipStrip([0xe63b1f, 0xf5b921, 0x1e7a4f, 0x29a7e0], 4)
+      at(strip, hx, H - 0.32, bz)
+      group.add(strip)
+    }
+  }
+
+  // Floor stock everywhere a real warung would put it: gallon rows, crate
+  // stacks, sack piles along both walls.
+  for (let i = 0; i < 4; i++) {
+    const galon = gallonWater(i % 2 === 0)
+    at(galon, -W / 2 + 0.32, 0, 0.9 + i * 0.36)
+    group.add(galon)
+  }
+  for (const [cx, cz, color] of [[1.95, -3.4, 0xc93a2e], [1.95, -2.85, 0x2e7fc2], [-1.95, 2.9, 0x2ea84f]] as const) {
+    for (let i = 0; i < 3; i++) {
+      const crate = boxMesh(0.52, 0.3, 0.4, plainMaterial(`crate-${color}`, color))
+      at(crate, cx, 0.15 + i * 0.31, cz)
+      crate.rotation.y = (i - 1) * 0.07
+      group.add(crate)
+    }
+    pendingColliders.push(at(boxMesh(0.52, 0.95, 0.4, invisibleMaterial()), cx, 0.48, cz))
+    group.add(pendingColliders[pendingColliders.length - 1])
+  }
+  for (let i = 0; i < 3; i++) {
+    const sack = riceSack(productMaterial(PRODUCT_MAP['beras']))
+    at(sack, -1.7 + i * 0.55, 0, -3.55)
+    group.add(sack)
+  }
 
   // ----------------------------------------------------------------- lights
   const hemi = new THREE.HemisphereLight(0xf2f7e8, 0x6b5a44, 1.25)

@@ -8,6 +8,7 @@ import { Input } from './input'
 import { Player } from './Player'
 import { InteractionSystem, type HitInteractable } from './InteractionSystem'
 import { buildShop } from './world/Shop'
+import { buildEnvironment, type Environment } from './world/Environment'
 import { CustomerSystem } from './npc/CustomerSystem'
 import { ServiceSystem } from './ServiceSystem'
 import { AudioSystem } from './audio/AudioSystem'
@@ -28,6 +29,10 @@ export interface Hooks {
   onLockChange: (locked: boolean) => void
   /** Called when a tap interact happens on mobile. */
   onStats: (stats: { fps: number; calls: number; triangles: number }) => void
+  /** Cursor mode (free mouse) vs pointer mode (mouse look). */
+  onCursorMode?: (cursor: boolean) => void
+  /** In-game clock, hours 0..24. */
+  onClock?: (hours: number) => void
 }
 
 export interface GameOptions {
@@ -38,7 +43,9 @@ export interface GameOptions {
 }
 
 const MIN_SCALE = 0.5
-const MAX_SCALE = 1.0
+const MAX_SCALE = 1.15
+/** One in-game hour per this many real seconds (full day = 8 minutes). */
+const SECONDS_PER_HOUR = 20
 
 export class Game {
   renderer: THREE.WebGLRenderer
@@ -66,6 +73,13 @@ export class Game {
   private counterTray: THREE.Group
   private trayPile: THREE.Group | null = null
   customers: CustomerSystem
+  environment: Environment
+  /** In-game time of day, hours. Starts at 09:00. */
+  hours = 9
+  /** True when the free cursor is showing instead of pointer-lock look. */
+  cursorMode = false
+  private shopLights: THREE.Light[] = []
+  private mouseNdc = new THREE.Vector2(0, 0)
   service: ServiceSystem
   audio: AudioSystem
   /** Latest sale, for the HUD toast. */
@@ -89,19 +103,25 @@ export class Game {
     })
     this.renderer.setPixelRatio(1)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.setClearColor(0x1b2340)
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    this.renderer.toneMappingExposure = 1.12
+    this.renderer.shadowMap.enabled = true
+    this.renderer.shadowMap.type = THREE.PCFShadowMap
+    this.renderer.setClearColor(0x87b8d8)
 
-    this.camera = new THREE.PerspectiveCamera(70, 1, 0.05, 40)
+    this.camera = new THREE.PerspectiveCamera(70, 1, 0.05, 140)
     this.camera.rotation.order = 'YXZ'
 
     this.scene.background = new THREE.Color(0x1b2340)
-    this.scene.fog = new THREE.Fog(0x1b2340, 14, 34)
+    this.scene.fog = new THREE.Fog(0xa8c8dc, 26, 85)
 
     this.dither = new DitherPass(1, 1)
 
     const state = getState()
     const shop = buildShop(state.fixtures)
     this.scene.add(shop.group)
+    this.shopLights = shop.lights
+    this.environment = buildEnvironment(this.scene)
     this.animations = shop.animations
     this.syncStock = shop.syncStock
     this.bell = shop.bell
@@ -112,7 +132,7 @@ export class Game {
     })
 
     this.input = new Input(canvas)
-    this.player = new Player(shop.colliders)
+    this.player = new Player([...shop.colliders, ...this.environment.colliders])
     this.player.restore(state.player)
     this.interaction = new InteractionSystem(shop.interactables)
     this.customers = new CustomerSystem(this.scene, {
@@ -137,6 +157,8 @@ export class Game {
     this.audio = new AudioSystem()
 
     canvas.addEventListener('click', this.onCanvasClick)
+    canvas.addEventListener('mousemove', this.onCanvasMouseMove)
+    window.addEventListener('keydown', this.onModeKey)
     document.addEventListener('pointerlockchange', this.onLockChange)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('resize', this.resizeHandler)
@@ -150,8 +172,43 @@ export class Game {
     }
   }
 
+  private onCanvasMouseMove = (e: MouseEvent): void => {
+    this.mouseNdc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1)
+  }
+
+  /**
+   * Cursor <-> pointer adaptation: C or Tab toggles. In cursor mode the
+   * mouse is free and clicking a shelf/counter opens it directly; clicking
+   * empty space (or pressing C again) re-captures pointer look in ONE click.
+   * No more Esc + double-click dance.
+   */
+  private onModeKey = (e: KeyboardEvent): void => {
+    if (this.input.isTouch || this.options.isPaused()) return
+    if (e.code === 'KeyC' || e.code === 'Tab') {
+      e.preventDefault()
+      this.setCursorMode(!this.cursorMode)
+    }
+  }
+
+  setCursorMode(cursor: boolean): void {
+    this.cursorMode = cursor
+    if (cursor) this.input.exitPointerLock()
+    else this.input.requestPointerLock()
+    this.hooks.onCursorMode?.(cursor)
+  }
+
   private onCanvasClick = (): void => {
-    if (!this.options.isPaused()) this.input.requestPointerLock()
+    if (this.options.isPaused() || this.input.isTouch) return
+    if (this.cursorMode) {
+      const hit = this.interaction.fromNdc(this.camera, this.mouseNdc)
+      if (hit) {
+        this.hooks.onInteract(hit)
+        return
+      }
+      this.setCursorMode(false)
+      return
+    }
+    if (!this.input.pointerLocked) this.input.requestPointerLock()
   }
 
   private onLockChange = (): void => {
@@ -269,6 +326,16 @@ export class Game {
       }
     }
 
+    // Day/night cycle + living street, even while a panel is open.
+    this.hours = (this.hours + dt / SECONDS_PER_HOUR) % 24
+    const daylight = this.environment.update(dt, this.hours)
+    // Interior fluorescents matter most at night; ease them down by day.
+    for (const light of this.shopLights) {
+      if (light instanceof THREE.PointLight) light.intensity = (light.userData.base ??= light.intensity) * (1.15 - daylight * 0.45)
+      else if (light instanceof THREE.HemisphereLight) light.intensity = 0.55 + daylight * 0.5
+    }
+    this.hooks.onClock?.(this.hours)
+
     this.player.applyToCamera(this.camera)
     // Cheap world animations (the ceiling fan): rotation only, no allocations.
     for (const anim of this.animations) anim.object.rotation.y += anim.speed * dt
@@ -282,7 +349,11 @@ export class Game {
     this.dither.render(this.renderer, this.scene, this.camera)
 
     // Crosshair target.
-    const hit = this.options.isPaused() ? null : this.interaction.fromCenter(this.camera)
+    const hit = this.options.isPaused()
+      ? null
+      : this.cursorMode
+        ? this.interaction.fromNdc(this.camera, this.mouseNdc)
+        : this.interaction.fromCenter(this.camera)
     const id = hit?.id ?? null
     if (id !== this.lastTargetId) {
       this.lastTargetId = id
@@ -315,6 +386,8 @@ export class Game {
     this.unsubscribeBasket()
     this.audio.dispose()
     this.renderer.domElement.removeEventListener('click', this.onCanvasClick)
+    this.renderer.domElement.removeEventListener('mousemove', this.onCanvasMouseMove)
+    window.removeEventListener('keydown', this.onModeKey)
     document.removeEventListener('pointerlockchange', this.onLockChange)
     document.removeEventListener('visibilitychange', this.onVisibility)
     window.removeEventListener('resize', this.resizeHandler)
