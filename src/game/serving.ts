@@ -117,15 +117,20 @@ export function collectProduct(
 }
 
 /** Put units from one slot back on the shelf. Returns how many went back. */
-export function returnSlot(index: number, qty: number, returnFn: (id: string, n: number) => void): number {
+export function returnSlot(
+  index: number,
+  qty: number,
+  returnFn: (id: string, n: number) => number,
+): number {
   const slot = slots[index]
   if (!slot) return 0
-  const back = Math.min(slot.qty, Math.max(0, Math.floor(qty)))
+  const want = Math.min(slot.qty, Math.max(0, Math.floor(qty)))
+  if (want <= 0) return 0
+  // Only remove what the shelf actually accepted; the rest stays in hand.
+  const back = Math.min(want, Math.max(0, returnFn(slot.productId, want)))
   if (back <= 0) return 0
-  const productId = slot.productId
   if (slot.qty - back === 0) slots[index] = null
   else slot.qty -= back
-  returnFn(productId, back)
   emit()
   return back
 }
@@ -167,7 +172,11 @@ export function clearBasket(): void {
 }
 
 /** Hand every carried unit back to the shelves (order cancelled). */
-export function emptyBasketToShelf(returnFn: (id: string, n: number) => void): void {
-  for (const slot of slots) if (slot) returnFn(slot.productId, slot.qty)
-  clearBasket()
+export function emptyBasketToShelf(returnFn: (id: string, n: number) => number): void {
+  slots = slots.map((slot) => {
+    if (!slot) return null
+    const back = Math.min(slot.qty, Math.max(0, returnFn(slot.productId, slot.qty)))
+    return slot.qty - back > 0 ? { productId: slot.productId, qty: slot.qty - back } : null
+  })
+  emit()
 }

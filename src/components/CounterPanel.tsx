@@ -60,38 +60,38 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center p-3 sm:justify-end sm:p-4">
-      <div className="pointer-events-auto w-full max-w-sm overflow-hidden rounded-xl border border-white/15 bg-warung-panel/95 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 bg-white/5 px-4 py-3">
+      <div className="pointer-events-auto w-full max-w-sm bon-panel max-h-[92dvh] overflow-y-auto rounded-t-md">
+        <div className="flex items-center justify-between border-b-4 border-warung-green bg-warung-green text-[#f7efd8] px-4 py-3">
           <div>
-            <div className="text-[11px] uppercase tracking-widest text-warung-amber/80">Kasir</div>
-            <div className="text-sm font-semibold text-neutral-100">Meja Kasir</div>
+            <div className="text-[11px] uppercase tracking-widest text-[#f5b921]">Kasir</div>
+            <div className="text-base font-black">Meja Kasir</div>
           </div>
           <button
             onClick={onClose}
-            className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-neutral-300 hover:bg-white/10"
+            className="rounded-sm border-2 border-[#f7efd8]/70 px-2.5 py-1 text-xs font-bold hover:bg-white/15"
           >
             Tutup
           </button>
         </div>
 
         {!order ? (
-          <div className="px-4 py-5 text-sm text-neutral-400">
+          <div className="px-4 py-5 text-sm text-[#26221c]/65">
             Belum ada pelanggan di depan kasir. Tunggu sebentar, atau isi rak dulu.
           </div>
         ) : (
           <>
-            <div className="border-b border-white/10 px-4 py-2.5">
+            <div className="border-b border-dashed border-[#26221c]/30 px-4 py-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-neutral-100">{order.name}</span>
-                <span className="text-[11px] uppercase tracking-wider text-neutral-500">
+                <span className="text-base font-black">{order.name}</span>
+                <span className="text-[11px] uppercase tracking-wider text-[#26221c]/55">
                   antre {queueLength}
                 </span>
               </div>
-              <div className="mt-1.5 mb-1 flex items-center justify-between text-[10px] uppercase tracking-wider text-neutral-500">
+              <div className="mt-1.5 mb-1 flex items-center justify-between text-[10px] uppercase tracking-wider text-[#26221c]/55">
                 <span>Kesabaran</span>
                 <span>{Math.max(0, Math.ceil(order.patience))} detik</span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#26221c]/10">
                 <div
                   className={`h-full rounded-full ${
                     patienceRatio > 0.5
@@ -106,7 +106,7 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
             </div>
 
             <div className="max-h-[46vh] overflow-y-auto px-4 py-3">
-              <div className="mb-2 text-[11px] uppercase tracking-wider text-neutral-500">Pesanan</div>
+              <div className="mb-2 text-[11px] uppercase tracking-wider text-[#26221c]/55">Pesanan</div>
               <ul className="space-y-1">
                 {order.order.map((line) => {
                   const p = PRODUCT_MAP[line.productId]
@@ -115,16 +115,21 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
                   return (
                     <li
                       key={line.productId}
-                      className="flex items-center justify-between rounded border border-white/5 bg-black/25 px-2 py-1.5 text-[12px]"
+                      className="flex items-center justify-between rounded border border-[#26221c]/15 bg-white/45 px-2 py-1.5 text-[12px]"
                     >
-                      <span className="min-w-0 truncate text-neutral-300">
-                        {p?.brand ?? line.productId}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="h-3.5 w-3 shrink-0 rounded-[1px] border border-black/30"
+                          style={{ backgroundColor: p?.color ?? '#999' }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate font-black italic">{p?.brand ?? line.productId}</span>
                       </span>
                       <span className="ml-2 shrink-0 font-mono">
-                        <span className={ok ? 'text-emerald-300' : have > 0 ? 'text-amber-300' : 'text-neutral-400'}>
+                        <span className={ok ? 'text-warung-green' : have > 0 ? 'text-[#9a6a00]' : 'text-[#26221c]/65'}>
                           {have}
                         </span>
-                        <span className="text-neutral-500">/{line.qty}</span>
+                        <span className="text-[#26221c]/55">/{line.qty}</span>
                       </span>
                     </li>
                   )
@@ -132,7 +137,7 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
               </ul>
 
               {comparison.extra.length > 0 && (
-                <div className="mt-2 rounded border border-red-400/20 bg-red-500/10 px-2 py-1.5 text-[11px] text-red-200/90">
+                <div className="mt-2 rounded border border-warung-red/40 bg-red-500/15 px-2 py-1.5 text-[11px] text-warung-red">
                   Berlebih:{' '}
                   {comparison.extra
                     .map((l) => `${PRODUCT_MAP[l.productId]?.brand ?? l.productId} ×${l.qty}`)
@@ -140,41 +145,41 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
                 </div>
               )}
 
-              <div className="mt-3 mb-2 flex items-center justify-between text-[11px] uppercase tracking-wider text-neutral-500">
+              <div className="mt-3 mb-2 flex items-center justify-between text-[11px] uppercase tracking-wider text-[#26221c]/55">
                 <span>Di keranjang</span>
-                <span className="font-mono normal-case text-neutral-300">{formatRupiah(basketSum)}</span>
+                <span className="font-mono normal-case text-[#26221c]/85">{formatRupiah(basketSum)}</span>
               </div>
               {basket.length === 0 ? (
-                <p className="text-xs text-neutral-500">Belum ada barang. Ambil dari rak dulu.</p>
+                <p className="text-xs text-[#26221c]/55">Belum ada barang. Ambil dari rak dulu.</p>
               ) : (
                 <ul className="space-y-1">
                   {basket.map((line) => (
                     <li
                       key={line.productId}
-                      className="flex items-center justify-between rounded border border-white/5 bg-black/20 px-2 py-1 text-[12px] text-neutral-300"
+                      className="flex items-center justify-between rounded border border-[#26221c]/15 bg-white/35 px-2 py-1 text-[12px] text-[#26221c]/85"
                     >
                       <span className="truncate">
                         {PRODUCT_MAP[line.productId]?.brand ?? line.productId}
                       </span>
-                      <span className="ml-2 font-mono text-neutral-400">×{line.qty}</span>
+                      <span className="ml-2 font-mono text-[#26221c]/65">×{line.qty}</span>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
 
-            <div className="border-t border-white/10 px-4 py-3">
+            <div className="border-t border-dashed border-[#26221c]/30 px-4 py-3">
               <div className="flex items-center justify-between text-[12px]">
-                <span className="text-neutral-400">Total pesanan</span>
-                <span className="font-mono font-semibold text-neutral-100">{formatRupiah(order.total)}</span>
+                <span className="text-[#26221c]/65">Total pesanan</span>
+                <span className="font-mono font-semibold text-[#26221c]">{formatRupiah(order.total)}</span>
               </div>
               <div
                 className={`mt-1 text-[11px] ${
                   comparison.status === 'match'
-                    ? 'text-emerald-300'
+                    ? 'text-warung-green'
                     : comparison.status === 'extra'
-                      ? 'text-red-300'
-                      : 'text-amber-300/90'
+                      ? 'text-warung-red'
+                      : 'text-[#9a6a00]'
                 }`}
               >
                 {statusText}
@@ -182,12 +187,12 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
               <button
                 disabled={!canCheckout}
                 onClick={() => setResult(onCheckout())}
-                className="mt-2 w-full rounded-md bg-warung-amber px-3 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-neutral-500"
+                className="mt-2 w-full rounded-md bg-warung-amber px-3 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-[#26221c]/10 disabled:text-[#26221c]/55"
               >
                 Bayar · {formatRupiah(order.total)}
               </button>
               {result && (
-                <div className={`mt-1.5 text-[11px] ${result.ok ? 'text-emerald-300' : 'text-red-300'}`}>
+                <div className={`mt-1.5 text-[11px] ${result.ok ? 'text-warung-green' : 'text-warung-red'}`}>
                   {result.ok
                     ? `Pembayaran diterima · +${formatRupiah(result.total)}`
                     : result.reason === 'incomplete'
@@ -204,14 +209,14 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
         )}
 
         {lowStock.length > 0 && (
-          <div className="border-t border-white/10 px-4 py-2 text-[11px] text-amber-300/80">
+          <div className="border-t border-dashed border-[#26221c]/30 px-4 py-2 text-[11px] text-[#9a6a00]">
             Hampir habis: {lowStock.map((x) => PRODUCT_MAP[x.pid]?.name ?? x.pid).join(', ')}
           </div>
         )}
 
-        <div className="flex items-center justify-between border-t border-white/10 px-4 py-2">
-          <span className="text-[10px] text-neutral-500">Kas · tersimpan otomatis</span>
-          <span className="font-mono text-xs font-bold text-emerald-300">{formatRupiah(state.cash)}</span>
+        <div className="flex items-center justify-between border-t border-dashed border-[#26221c]/30 px-4 py-2">
+          <span className="text-[10px] text-[#26221c]/55">Kas · tersimpan otomatis</span>
+          <span className="font-mono text-xs font-bold text-warung-green">{formatRupiah(state.cash)}</span>
         </div>
       </div>
     </div>

@@ -26,6 +26,7 @@ export class Input {
 
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)
+    window.addEventListener('blur', this.onBlur)
     document.addEventListener('mousemove', this.onMouseMove)
     document.addEventListener('pointerlockchange', this.onPointerLockChange)
   }
@@ -33,6 +34,7 @@ export class Input {
   dispose(): void {
     window.removeEventListener('keydown', this.onKeyDown)
     window.removeEventListener('keyup', this.onKeyUp)
+    window.removeEventListener('blur', this.onBlur)
     document.removeEventListener('mousemove', this.onMouseMove)
     document.removeEventListener('pointerlockchange', this.onPointerLockChange)
   }
@@ -69,6 +71,16 @@ export class Input {
     return l
   }
 
+  /**
+   * Drop queued one-shot input. Called while a panel is open so an E press
+   * meant for the panel (close / pay) cannot fire again in the world the
+   * moment the panel closes and instantly reopen it.
+   */
+  clearPending(): void {
+    this.interactPressed = false
+    this.look = { x: 0, y: 0 }
+  }
+
   /** Called by the game loop after consuming the interact press. */
   consumeInteract(): boolean {
     const pressed = this.interactPressed
@@ -78,7 +90,7 @@ export class Input {
 
   private onKeyDown = (e: KeyboardEvent): void => {
     this.keys.add(e.code)
-    if (e.code === 'KeyE') this.interactPressed = true
+    if (e.code === 'KeyE' && !e.repeat) this.interactPressed = true
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') this.sprint = true
     if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       e.preventDefault()
@@ -96,7 +108,15 @@ export class Input {
     this.look.y -= e.movementY * 0.0022
   }
 
+  private onBlur = (): void => {
+    // A key released while the window is unfocused never sends keyup;
+    // without this the player keeps walking/sprinting forever on return.
+    this.keys.clear()
+    this.sprint = false
+    this.clearPending()
+  }
+
   private onPointerLockChange = (): void => {
-    // Nothing to do yet; kept as a hook for HUD state.
+    if (!this.pointerLocked) this.onBlur()
   }
 }

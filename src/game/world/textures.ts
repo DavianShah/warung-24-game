@@ -143,9 +143,118 @@ export function cardboardTexture(): THREE.CanvasTexture {
 }
 
 /**
- * Generic product packaging texture: base colour, brand band, variant band.
- * Stretched over boxes/packets; readable enough at 64 px.
+ * Fictional Indonesian packaging, drawn with the grammar of real warung
+ * products — bold colour field, huge outlined brand, food/mascot medallion,
+ * variant pill, promo starburst, dense fake small print — but every brand,
+ * mascot and layout is invented here. No real logo or trade dress is copied.
  */
+function starburst(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, fill: string): void {
+  ctx.fillStyle = fill
+  ctx.beginPath()
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2
+    const rad = i % 2 === 0 ? r : r * 0.72
+    const x = cx + Math.cos(a) * rad
+    const y = cy + Math.sin(a) * rad
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.closePath()
+  ctx.fill()
+}
+
+/** Simple food/mascot medallion per product, flat shapes only. */
+function drawMotif(ctx: CanvasRenderingContext2D, key: string, cx: number, cy: number): void {
+  ctx.save()
+  ctx.translate(cx, cy)
+  if (key === 'mie-instan') {
+    // Noodle bowl with steam and a chilli.
+    ctx.fillStyle = '#fff7e0'
+    ctx.beginPath(); ctx.arc(0, 2, 20, 0, Math.PI); ctx.fill()
+    ctx.fillStyle = '#f7b731'
+    ctx.beginPath(); ctx.ellipse(0, 0, 20, 6, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = '#d98a1f'; ctx.lineWidth = 2
+    for (const x of [-10, -3, 4, 11]) { ctx.beginPath(); ctx.arc(x, -1, 4, Math.PI, 0); ctx.stroke() }
+    ctx.fillStyle = '#c21807'
+    ctx.beginPath(); ctx.ellipse(12, -6, 7, 3, -0.6, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 2
+    for (const x of [-8, 2]) { ctx.beginPath(); ctx.moveTo(x, -12); ctx.quadraticCurveTo(x + 4, -18, x, -24); ctx.stroke() }
+  } else if (key === 'air-mineral') {
+    // Mountain spring droplet.
+    ctx.fillStyle = '#bfe9ff'
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.quadraticCurveTo(16, 2, 13, 12); ctx.quadraticCurveTo(8, 24, 0, 24); ctx.quadraticCurveTo(-8, 24, -13, 12); ctx.quadraticCurveTo(-16, 2, 0, -24); ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.beginPath(); ctx.ellipse(-5, 4, 4, 9, 0.4, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#1e7a4f'
+    ctx.beginPath(); ctx.moveTo(-18, 24); ctx.lineTo(-6, 10); ctx.lineTo(2, 24); ctx.closePath(); ctx.fill()
+    ctx.beginPath(); ctx.moveTo(-2, 24); ctx.lineTo(9, 12); ctx.lineTo(18, 24); ctx.closePath(); ctx.fill()
+  } else if (key === 'kopi-sachet') {
+    // Rocket coffee cup with speed lines.
+    ctx.strokeStyle = '#f5b921'; ctx.lineWidth = 3
+    for (const y of [-12, -4, 4]) { ctx.beginPath(); ctx.moveTo(-26, y); ctx.lineTo(-14, y); ctx.stroke() }
+    ctx.fillStyle = '#fff7e0'
+    ctx.fillRect(-10, -10, 24, 20)
+    ctx.strokeStyle = '#fff7e0'; ctx.lineWidth = 4
+    ctx.beginPath(); ctx.arc(17, 0, 7, -Math.PI / 2, Math.PI / 2); ctx.stroke()
+    ctx.fillStyle = '#4a2410'
+    ctx.beginPath(); ctx.ellipse(2, -10, 12, 4, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#e63b1f'
+    ctx.beginPath(); ctx.moveTo(-4, 12); ctx.lineTo(2, 26); ctx.lineTo(8, 12); ctx.closePath(); ctx.fill()
+  } else if (key === 'deterjen' || key === 'sabun') {
+    // Flower with bubble afro.
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'
+    for (const [x, y, r] of [[-14, -14, 7], [0, -20, 9], [14, -14, 7], [-18, -2, 5], [18, -2, 5]] as const) {
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.fillStyle = '#ff7ab6'
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2
+      ctx.beginPath(); ctx.ellipse(Math.cos(a) * 10, 8 + Math.sin(a) * 10, 8, 5, a, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.fillStyle = '#f5b921'
+    ctx.beginPath(); ctx.arc(0, 8, 7, 0, Math.PI * 2); ctx.fill()
+  } else if (key === 'biskuit') {
+    // Stack of round biscuits with chips.
+    for (let i = 0; i < 3; i++) {
+      ctx.fillStyle = i % 2 ? '#d98a3a' : '#e8a94e'
+      ctx.beginPath(); ctx.ellipse(0, 14 - i * 11, 20, 8, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#6b3a1f'
+      for (const x of [-11, -2, 8]) { ctx.beginPath(); ctx.arc(x, 12 - i * 11, 2.4, 0, Math.PI * 2); ctx.fill() }
+    }
+  } else if (key === 'minyak-goreng') {
+    // Golden oil drop over palm fronds.
+    ctx.strokeStyle = '#1e7a4f'; ctx.lineWidth = 4
+    for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      ctx.beginPath(); ctx.moveTo(0, 22); ctx.quadraticCurveTo(Math.sin(a) * 22, 4, Math.sin(a) * 28, -8 - Math.cos(a) * 8); ctx.stroke()
+    }
+    ctx.fillStyle = '#ffd23a'
+    ctx.beginPath(); ctx.moveTo(0, -24); ctx.quadraticCurveTo(13, -2, 10, 8); ctx.quadraticCurveTo(6, 18, 0, 18); ctx.quadraticCurveTo(-6, 18, -10, 8); ctx.quadraticCurveTo(-13, -2, 0, -24); ctx.fill()
+  } else if (key === 'beras') {
+    // Rice sheaf.
+    ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 3
+    for (const a of [-0.5, -0.25, 0, 0.25, 0.5]) {
+      ctx.beginPath(); ctx.moveTo(0, 24); ctx.quadraticCurveTo(Math.sin(a) * 16, 0, Math.sin(a) * 24, -20); ctx.stroke()
+      ctx.fillStyle = '#e8c95a'
+      ctx.beginPath(); ctx.ellipse(Math.sin(a) * 24, -20, 4, 8, a, 0, Math.PI * 2); ctx.fill()
+    }
+    ctx.fillStyle = '#1e7a4f'; ctx.fillRect(-9, 12, 18, 6)
+  } else if (key === 'telur') {
+    for (const [x, y] of [[-13, 8], [0, 2], [13, 8], [-7, -10], [8, -10]] as const) {
+      ctx.fillStyle = '#fff3d6'
+      ctx.beginPath(); ctx.ellipse(x, y, 9, 12, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = 'rgba(217,138,58,0.5)'
+      ctx.beginPath(); ctx.ellipse(x - 3, y - 4, 3, 5, 0.3, 0, Math.PI * 2); ctx.fill()
+    }
+  } else {
+    // Keripik: chilli flames.
+    ctx.fillStyle = '#f5b921'
+    ctx.beginPath(); ctx.moveTo(0, -26); ctx.quadraticCurveTo(20, -4, 12, 14); ctx.quadraticCurveTo(6, 26, 0, 26); ctx.quadraticCurveTo(-14, 20, -12, 2); ctx.quadraticCurveTo(-10, -12, 0, -26); ctx.fill()
+    ctx.fillStyle = '#e63b1f'
+    ctx.beginPath(); ctx.moveTo(0, -12); ctx.quadraticCurveTo(11, 0, 6, 13); ctx.quadraticCurveTo(2, 20, 0, 20); ctx.quadraticCurveTo(-8, 14, -6, 2); ctx.quadraticCurveTo(-4, -6, 0, -12); ctx.fill()
+  }
+  ctx.restore()
+}
+
 export function productTexture(
   key: string,
   color: string,
@@ -154,24 +263,105 @@ export function productTexture(
   variant: string,
 ): THREE.CanvasTexture {
   return cached(`product:${key}`, () => {
-    const size = 64
+    const size = 128
     const [canvas, ctx] = makeCanvas(size)
-    ctx.fillStyle = color
+    // Bold colour field with a lighter top glow and diagonal swoosh.
+    const grad = ctx.createLinearGradient(0, 0, 0, size)
+    grad.addColorStop(0, accent)
+    grad.addColorStop(0.35, color)
+    grad.addColorStop(1, color)
+    ctx.fillStyle = grad
     ctx.fillRect(0, 0, size, size)
-    ctx.fillStyle = accent
-    ctx.fillRect(4, 10, size - 8, 16)
+    ctx.fillStyle = 'rgba(255,255,255,0.88)'
+    ctx.beginPath()
+    ctx.moveTo(0, 88); ctx.quadraticCurveTo(64, 62, 128, 92); ctx.lineTo(128, 128); ctx.lineTo(0, 128)
+    ctx.closePath(); ctx.fill()
     ctx.fillStyle = color
-    ctx.font = 'bold 9px monospace'
+    ctx.beginPath()
+    ctx.moveTo(0, 98); ctx.quadraticCurveTo(64, 74, 128, 102); ctx.lineTo(128, 128); ctx.lineTo(0, 128)
+    ctx.closePath(); ctx.fill()
+    // Brand: huge, outlined, slightly slanted like real pack lettering.
+    ctx.save()
+    ctx.translate(64, 26)
+    ctx.transform(1, 0, -0.08, 1, 0, 0)
     ctx.textAlign = 'center'
-    ctx.fillText(brand.slice(0, 10), size / 2, 22)
-    ctx.fillStyle = 'rgba(255,255,255,0.92)'
-    ctx.fillRect(6, 34, size - 12, 10)
+    const words = brand.split(' ')
+    ctx.font = '900 21px Arial, sans-serif'
+    words.forEach((word, i) => {
+      const y = words.length > 1 ? i * 20 - 4 : 6
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.55)'
+      ctx.strokeText(word, 0, y)
+      ctx.fillStyle = '#ffffff'
+      ctx.fillText(word, 0, y)
+    })
+    ctx.restore()
+    // Medallion.
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'
+    ctx.beginPath(); ctx.arc(52, 74, 30, 0, Math.PI * 2); ctx.fill()
+    ctx.strokeStyle = accent; ctx.lineWidth = 4
+    ctx.beginPath(); ctx.arc(52, 74, 30, 0, Math.PI * 2); ctx.stroke()
+    drawMotif(ctx, key, 52, 74)
+    // Promo starburst.
+    starburst(ctx, 104, 58, 19, '#f5b921')
+    ctx.fillStyle = '#c21807'
+    ctx.font = '900 9px Arial, sans-serif'; ctx.textAlign = 'center'
+    ctx.fillText('PROMO!', 104, 56)
+    ctx.fillText('HEMAT', 104, 66)
+    // Variant pill.
+    ctx.fillStyle = '#26221c'
+    ctx.beginPath(); ctx.roundRect(14, 106, 100, 15, 7); ctx.fill()
+    ctx.fillStyle = '#f7efd8'
+    ctx.font = '900 10px Arial, sans-serif'
+    ctx.fillText(variant.slice(0, 18), 64, 117)
+    // Fake small print + barcode corner.
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'
+    for (let i = 0; i < 3; i++) ctx.fillRect(6, 44 + i * 5, 26 - i * 5, 2)
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(104, 104, 20, 18)
+    ctx.fillStyle = '#111111'
+    for (let x = 106; x < 122; x += 2) if ((x * 7) % 3) ctx.fillRect(x, 106, 1, 12)
+    noise(ctx, size, brand.length * 13 + variant.length, 0.08)
+    return canvas
+  })
+}
+
+/** Printed cardboard carton face: kraft board, big fictional brand, contents. */
+export function cartonTexture(brand: string, color: string, sub: string): THREE.CanvasTexture {
+  return cached(`carton:${brand}:${sub}`, () => {
+    const w = 128; const h = 96
+    const canvas = document.createElement('canvas')
+    canvas.width = w; canvas.height = h
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#c49a68'; ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(0, 0, w, 10)
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(5, 5, w - 10, h - 10)
+    ctx.textAlign = 'center'
     ctx.fillStyle = color
-    ctx.font = 'bold 6px monospace'
-    ctx.fillText(variant.slice(0, 11), size / 2, 42)
-    ctx.fillStyle = 'rgba(0,0,0,0.25)'
-    ctx.fillRect(6, 50, size - 12, 8)
-    noise(ctx, size, brand.length * 13 + variant.length, 0.15)
+    ctx.font = '900 24px Arial, sans-serif'
+    brand.split(' ').forEach((word, i) => ctx.fillText(word, w / 2, 38 + i * 24))
+    ctx.fillStyle = '#c21807'
+    ctx.font = '900 13px Arial, sans-serif'
+    ctx.fillText(sub, w / 2, h - 14)
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'
+    ctx.font = 'bold 7px monospace'
+    ctx.fillText('JANGAN DIBANTING · SIMPAN DI TEMPAT KERING', w / 2, 16)
+    noise(ctx, w, brand.length * 31, 0.1)
+    return canvas
+  })
+}
+
+/** Handwritten price sign on white card, like the rice-bin signs. */
+export function priceSignTexture(text: string): THREE.CanvasTexture {
+  return cached(`pricesign:${text}`, () => {
+    const w = 96; const h = 48
+    const canvas = document.createElement('canvas')
+    canvas.width = w; canvas.height = h
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#f7f2e4'; ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.strokeRect(2, 2, w - 4, h - 4)
+    ctx.fillStyle = '#33302a'; ctx.textAlign = 'center'
+    ctx.font = '900 24px "Comic Sans MS", Arial, sans-serif'
+    ctx.save(); ctx.translate(w / 2, h / 2 + 8); ctx.rotate(-0.02)
+    ctx.fillText(text, 0, 0); ctx.restore()
     return canvas
   })
 }
@@ -185,17 +375,20 @@ export function signTexture(): THREE.CanvasTexture {
     canvas.width = w
     canvas.height = h
     const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#b5423a'
+    ctx.fillStyle = '#1e7a4f'
     ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = '#f1ece3'
+    ctx.fillStyle = '#f5b921'
+    ctx.fillRect(0, h - 14, w, 14)
+    ctx.strokeStyle = '#f7efd8'
     ctx.lineWidth = 3
     ctx.strokeRect(4, 4, w - 8, h - 8)
     ctx.fillStyle = '#fff4dc'
     ctx.textAlign = 'center'
-    ctx.font = 'bold 22px monospace'
-    ctx.fillText('WARUNG', w / 2, 30)
-    ctx.font = 'bold 20px monospace'
-    ctx.fillText('24 JAM', w / 2, 52)
+    ctx.font = '900 30px Arial, sans-serif'
+    ctx.fillText('WARUNG 24', w / 2, 38)
+    ctx.fillStyle = '#26221c'
+    ctx.font = '900 10px Arial, sans-serif'
+    ctx.fillText('BUKA 24 JAM - MURAH - LENGKAP', w / 2, h - 4)
     noise(ctx, w, 21, 0.12)
     return canvas
   })

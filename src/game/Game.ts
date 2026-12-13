@@ -69,7 +69,7 @@ export class Game {
   service: ServiceSystem
   audio: AudioSystem
   /** Latest sale, for the HUD toast. */
-  onSale: ((productId: string, qty: number, total: number, customer: string) => void) | null = null
+  onSale: ((summary: string, total: number, customer: string) => void) | null = null
   /** Front customer's order changed (arrived, served, left). */
   onFrontChange: ((order: CustomerOrder | null) => void) | null = null
   /** A customer cancelled out of impatience. */
@@ -89,13 +89,13 @@ export class Game {
     })
     this.renderer.setPixelRatio(1)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.setClearColor(0x1a1512)
+    this.renderer.setClearColor(0x1b2340)
 
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.05, 40)
     this.camera.rotation.order = 'YXZ'
 
-    this.scene.background = new THREE.Color(0x1a1512)
-    this.scene.fog = new THREE.Fog(0x1a1512, 16, 30)
+    this.scene.background = new THREE.Color(0x1b2340)
+    this.scene.fog = new THREE.Fog(0x1b2340, 14, 34)
 
     this.dither = new DitherPass(1, 1)
 
@@ -123,7 +123,10 @@ export class Game {
     this.service = new ServiceSystem(this.customers)
     this.service.setSaleHandler((order, total) => {
       this.audio.register()
-      this.onSale?.(order.order[0]?.productId ?? '', 1, total, order.name)
+      const summary = order.order
+        .map((l) => `${PRODUCT_MAP[l.productId]?.brand ?? l.productId}${l.qty > 1 ? ` ×${l.qty}` : ''}`)
+        .join(', ')
+      this.onSale?.(summary, total, order.name)
     })
     // Rebuild the 3D pile on the counter whenever the basket changes, and
     // note that the front customer is now being served.
@@ -245,7 +248,10 @@ export class Game {
     const dt = Math.min(this.clock.getDelta(), 0.05)
     const frameMs = dt * 1000
 
-    if (!this.options.isPaused()) {
+    if (this.options.isPaused()) {
+      // Panel owns the keyboard; never queue world input behind it.
+      this.input.clearPending()
+    } else {
       this.player.update(dt, this.input)
       this.customers.update(dt)
       if (this.input.consumeInteract()) {

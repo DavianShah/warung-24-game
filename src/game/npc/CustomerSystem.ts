@@ -58,7 +58,7 @@ const COUNTER_SPOT = new THREE.Vector3(-0.9, 0, 4.1)
 const QUEUE_SPACING = 0.75
 const DOOR_SPOT = new THREE.Vector3(0, 0, 4.6)
 
-function buildPerson(shirtColor: number): {
+function buildPerson(shirtColor: number, name: string): {
   group: THREE.Group
   legs: THREE.Object3D[]
   arms: THREE.Object3D[]
@@ -78,10 +78,31 @@ function buildPerson(shirtColor: number): {
   head.position.y = 1.37
   group.add(head)
 
-  // Peci / cap, the strongest Indonesian silhouette cue at this size.
-  const cap = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.07, 0.21), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }))
-  cap.position.y = 1.5
-  group.add(cap)
+  // Headwear by archetype, not one peci for everybody: Bu = hijab drape,
+  // Pak = peci, Mas/Dik = cap with a brim. Silhouette reads at PSX res.
+  const dark = new THREE.MeshLambertMaterial({ color: 0x1a1a1a })
+  if (name.startsWith('Bu')) {
+    const hijab = new THREE.Mesh(
+      new THREE.BoxGeometry(0.26, 0.34, 0.26),
+      new THREE.MeshLambertMaterial({ color: shirtColor }),
+    )
+    hijab.position.y = 1.34
+    group.add(hijab)
+    const face = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.02), skin)
+    face.position.set(0, 1.37, 0.12)
+    group.add(face)
+  } else if (name.startsWith('Pak')) {
+    const peci = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.09, 0.21), dark)
+    peci.position.y = 1.52
+    group.add(peci)
+  } else {
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.22), dark)
+    cap.position.y = 1.5
+    group.add(cap)
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.12), dark)
+    brim.position.set(0, 1.47, 0.16)
+    group.add(brim)
+  }
 
   const legs: THREE.Object3D[] = []
   for (const sx of [-1, 1]) {
@@ -116,7 +137,9 @@ export class CustomerSystem {
   private orderId = 1
   private scene: THREE.Object3D
   private rand = (() => {
-    let s = 987654321
+    // Seeded per session: a fixed seed made every visit replay the same
+    // customers in the same order with the same orders.
+    let s = (Date.now() % 2147483647) || 987654321
     return () => {
       s = (s * 1664525 + 1013904223) >>> 0
       return s / 4294967296
@@ -164,10 +187,14 @@ export class CustomerSystem {
   }
 
   private spawn(): void {
-    const slot = this.activeCount
-    if (slot >= MAX_CUSTOMERS) return
+    if (this.activeCount >= MAX_CUSTOMERS) return
+    // Append behind everyone still queued. Taking the smallest free slot let
+    // a newcomer jump to slot 0 while the front customer was leaving.
+    const queued = this.actors.filter((a) => !a.leaving)
+    const slot = queued.length === 0 ? 0 : Math.max(...queued.map((a) => a.slot)) + 1
     const shirt = SHIRT_COLORS[Math.floor(this.rand() * SHIRT_COLORS.length)]
-    const person = buildPerson(shirt)
+    const name = NAMES[this.nameIndex % NAMES.length]
+    const person = buildPerson(shirt, name)
     person.group.position.copy(DOOR_SPOT)
     this.scene.add(person.group)
 
@@ -180,7 +207,7 @@ export class CustomerSystem {
     const maxPatience = BASE_PATIENCE + order.reduce((s, l) => s + l.qty * 8, 0)
     const customerOrder: CustomerOrder = {
       id: this.orderId++,
-      name: NAMES[this.nameIndex++ % NAMES.length],
+      name: NAMES[this.nameIndex++ % NAMES.length], // advances past `name` above
       phase: 'ARRIVING',
       order,
       delivered: [],
@@ -248,12 +275,13 @@ export class CustomerSystem {
     ctx.fillStyle = '#26221c'
     ctx.font = 'bold 8px monospace'
     ctx.textAlign = 'left'
-    order.order.slice(0, 2).forEach((line, i) => {
+    // All lines: hiding the third item behind "..." made orders unreadable
+    // without opening the counter panel.
+    order.order.slice(0, 3).forEach((line, i) => {
       const p = PRODUCT_MAP[line.productId]
-      const name = (p?.brand ?? line.productId).split(' ')[0].slice(0, 8)
-      ctx.fillText(`${name} ${line.qty}`, 9, 15 + i * 10)
+      const name = (p?.brand ?? line.productId).split(' ')[0].slice(0, 9)
+      ctx.fillText(`${name} x${line.qty}`, 9, 13 + i * 9)
     })
-    if (order.order.length > 2) ctx.fillText('...', 9, 35)
     tex.needsUpdate = true
   }
 
@@ -348,7 +376,12 @@ export class CustomerSystem {
   private startLeaving(a: CustomerActor): void {
     a.leaving = true
     a.target.set(DOOR_SPOT.x, 0, 6.4)
-    a.order.phase = a.order.phase === 'CANCELLED' ? 'CANCELLED' : 'LEAVING'
+    if (a.order.phase !== 'CANCELLED' && a.order.phase !== 'COMPLETED') {
+      a.order.phase = 'LEAVING'
+    }
+    // Promote the queue now, not when the leaver reaches the door: otherwise
+    // front is null for ~2s and a spawn can take slot 0 ahead of the queue.
+    this.compactQueue()
   }
 
   /** Called by the checkout after payment: the customer got their goods. */

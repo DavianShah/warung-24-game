@@ -31,6 +31,8 @@ import {
 } from './props'
 import {
   cardboardMaterial,
+  cartonMaterial,
+  priceSignMaterial,
   ceilingMaterial,
   clockMaterial,
   counterMaterial,
@@ -108,11 +110,22 @@ function makeSlots(
   const geometry = isBottle ? bottleGeometry() : packetGeometry()
   const mesh = new THREE.InstancedMesh(geometry, productMaterial(product), Math.max(capacity, 1))
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-  const scale = isBottle ? new THREE.Vector3(1, 1, 1) : new THREE.Vector3(0.11, 0.2, 0.035)
+  const scale = isBottle
+    ? new THREE.Vector3(1, 1, 1)
+    : product.kind === 'sack'
+      ? new THREE.Vector3(0.34, 0.3, 0.18)
+      : product.kind === 'tray'
+        ? new THREE.Vector3(0.32, 0.09, 0.22)
+        : product.kind === 'box'
+          ? new THREE.Vector3(0.15, 0.21, 0.06)
+          : new THREE.Vector3(0.16, 0.24, 0.04)
   mesh.frustumCulled = false
   parent.add(mesh)
   const sync = (count: number): void => {
-    fillGrid(mesh, Math.min(count, capacity), cols, spacingX, spacingZ, y, scale)
+    // y is the shelf surface; instances are centred, so lift by half height.
+    // Without this every packet sat sunk halfway into the shelf board.
+    const lift = isBottle ? 0.12 : scale.y / 2
+    fillGrid(mesh, Math.min(count, capacity), cols, spacingX, spacingZ, y + lift, scale)
   }
   sync(0)
   return { mesh, sync }
@@ -598,8 +611,188 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(bellPivot, -0.55, 2.0, D / 2 - 0.12)
   group.add(bellPivot)
 
+  // Sachet curtain framing the shop opening: the customer stands between
+  // these strips and the counter goods. Kept to the edges so the centre
+  // view (and the customer's face) stays clear.
+  const curtainColors = [
+    [0xb03ac9, 0xe63b1f, 0xf5b921],
+    [0x29a7e0, 0x1e7a4f, 0xe46fa0],
+    [0xf5b921, 0xb03ac9, 0x29a7e0],
+    [0xe63b1f, 0x6b3a1f, 0x1e7a4f],
+  ]
+  ;[-1.25, -0.92, 0.92, 1.25].forEach((x, i) => {
+    const strip = clipStrip(curtainColors[i], 5)
+    at(strip, x, 1.95, D / 2 - 0.18)
+    group.add(strip)
+  })
+
+  // Plastic chairs outside, where customers wait / neighbours nongkrong.
+  for (const [x, z, ry, color] of [
+    [1.85, D / 2 + 0.75, -0.4, 0xc93a2e],
+    [2.35, D / 2 + 0.55, -0.9, 0x2e7fc2],
+  ] as const) {
+    const chair = new THREE.Group()
+    const mat = plainMaterial(`chair-${color}`, color)
+    const seat = boxMesh(0.42, 0.04, 0.4, mat)
+    at(seat, 0, 0.44, 0)
+    chair.add(seat)
+    const back = boxMesh(0.42, 0.45, 0.04, mat)
+    at(back, 0, 0.7, -0.19)
+    back.rotation.x = -0.12
+    chair.add(back)
+    for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      const leg = boxMesh(0.04, 0.44, 0.04, mat)
+      at(leg, lx * 0.18, 0.22, lz * 0.17)
+      chair.add(leg)
+    }
+    at(chair, x, 0, z)
+    chair.rotation.y = ry
+    group.add(chair)
+  }
+
+  // The warung cat, asleep on the rice sacks. Non-negotiable charm.
+  const cat = new THREE.Group()
+  const catMat = plainMaterial('cat-oren', 0xd98a3a)
+  const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), catMat)
+  catBody.scale.set(1.25, 0.55, 1)
+  at(catBody, 0, 0.08, 0)
+  cat.add(catBody)
+  const catHead = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), catMat)
+  at(catHead, 0.18, 0.09, 0.05)
+  cat.add(catHead)
+  for (const sx of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.07, 4), catMat)
+    at(ear, 0.18 + sx * 0.05, 0.18, 0.05)
+    cat.add(ear)
+  }
+  const tail = boxMesh(0.3, 0.035, 0.035, catMat)
+  at(tail, -0.22, 0.05, 0.12)
+  tail.rotation.y = 0.7
+  cat.add(tail)
+  at(cat, W / 2 - 0.5, 0.32, -0.15)
+  cat.rotation.y = -0.5
+  group.add(cat)
+
+  // ------------------------------------------------- reference-photo density
+  // Renceng snack bunches: inflated chip pillows clustered and hanging from
+  // the ceiling, dominating the top of the frame exactly like a real warung.
+  const bunchColors: [number, string][] = [
+    [0xe63b1f, 'keripik'], [0xf5b921, 'biskuit'], [0x2ea84f, 'keripik'],
+    [0x8a4a1f, 'kopi-sachet'], [0xe46fa0, 'sabun'], [0x29a7e0, 'deterjen'],
+  ]
+  const bunchSpots: [number, number][] = [
+    [-1.7, 3.6], [-0.55, 3.9], [0.65, 3.7], [1.75, 3.9], [-1.9, 1.9], [1.95, 2.2],
+  ]
+  bunchSpots.forEach(([bx, bz], bi) => {
+    const [color, pid] = bunchColors[bi % bunchColors.length]
+    const count = 16
+    const inst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.17, 0.24, 0.07),
+      productMaterial(PRODUCT_MAP[pid]),
+      count,
+    )
+    const m = new THREE.Matrix4()
+    const q = new THREE.Quaternion()
+    const e = new THREE.Euler()
+    const one = new THREE.Vector3(1, 1, 1)
+    let seed = 1234 + bi * 777
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0
+      return seed / 4294967296
+    }
+    for (let i = 0; i < count; i++) {
+      const a = rand() * Math.PI * 2
+      const r = rand() * 0.22
+      e.set((rand() - 0.5) * 0.9, rand() * Math.PI, (rand() - 0.5) * 0.9)
+      q.setFromEuler(e)
+      m.compose(
+        new THREE.Vector3(bx + Math.cos(a) * r, 2.55 - rand() * 0.55, bz + Math.sin(a) * r),
+        q,
+        one,
+      )
+      inst.setMatrixAt(i, m)
+    }
+    inst.instanceMatrix.needsUpdate = true
+    inst.frustumCulled = false
+    group.add(inst)
+    const string = boxMesh(0.008, 0.5, 0.008, plainMaterial('bunch-string', 0x2a2a2a))
+    at(string, bx, 2.85, bz)
+    group.add(string)
+    void color
+  })
+
+  // Carton wall: printed drink/noodle cartons stacked as furniture along the
+  // front, fictional brands, big type facing the street.
+  const cartonDefs: [string, string, string][] = [
+    ['GAQWAT', '#1565a8', 'ISI TETAP 48 CUP'],
+    ['DODONMI', '#c21807', '40 BUNGKUS'],
+    ['KOPI NGEBUT', '#6b3a1f', '10 RENCENG'],
+    ['TEH MELATI', '#1e7a4f', '24 BOTOL'],
+  ]
+  const cartonSpots: [number, number, number][] = [
+    [1.55, 0, 3.85], [2.05, 0, 3.8], [1.8, 0.42, 3.82],
+    [-2.05, 0, 3.9], [-2.05, 0.42, 3.88], [1.55, 0.84, 3.85],
+  ]
+  cartonSpots.forEach(([cx, cy, cz], i) => {
+    const [brand, color, sub] = cartonDefs[i % cartonDefs.length]
+    const carton = boxMesh(0.46, 0.4, 0.36, cardboardMaterial())
+    at(carton, cx, cy + 0.2, cz)
+    carton.rotation.y = (i % 3 - 1) * 0.06
+    group.add(carton)
+    pendingColliders.push(carton)
+    const label = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.44, 0.34),
+      cartonMaterial(brand, color, sub),
+    )
+    at(label, cx, cy + 0.2, cz + 0.185)
+    label.rotation.y = carton.rotation.y
+    group.add(label)
+  })
+
+  // Rice bins with handwritten price signs beside the counter.
+  for (const [rx, price] of [[0.15, '15.000'], [0.75, '16.000']] as const) {
+    const bin = boxMesh(0.52, 0.62, 0.5, plainMaterial('rice-bin', 0xd9d4c8))
+    at(bin, rx, 0.31, 3.55)
+    group.add(bin)
+    pendingColliders.push(bin)
+    const rice = boxMesh(0.46, 0.06, 0.44, plainMaterial('rice-top', 0xf3ead2))
+    at(rice, rx, 0.63, 3.55)
+    group.add(rice)
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), priceSignMaterial(price))
+    at(sign, rx, 0.42, 3.81)
+    group.add(sign)
+  }
+
+  // Cigarette-pack grid inside the etalase front: rows of tiny fictional
+  // packs, the colour-blocked wall every warung counter has.
+  const cigColors = [0xc93a2e, 0xf7efd8, 0x1e7a4f, 0x2e4a8a, 0xf5b921]
+  cigColors.forEach((color, ci) => {
+    const rows = 3
+    const cols = 6
+    const inst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.055, 0.085, 0.02),
+      plainMaterial(`etalase-pack-${ci}`, color),
+      rows * cols,
+    )
+    const m = new THREE.Matrix4()
+    let idx = 0
+    for (let row = 0; row < rows; row++) {
+      for (let col = 0; col < cols; col++) {
+        m.makeTranslation(
+          0.18 + ci * 0.24 + col * 0.035,
+          0.88 + row * 0.1,
+          2.56,
+        )
+        inst.setMatrixAt(idx++, m)
+      }
+    }
+    inst.instanceMatrix.needsUpdate = true
+    inst.frustumCulled = false
+    group.add(inst)
+  })
+
   // ----------------------------------------------------------------- lights
-  const hemi = new THREE.HemisphereLight(0xfff2e0, 0x6b5a44, 1.45)
+  const hemi = new THREE.HemisphereLight(0xf2f7e8, 0x6b5a44, 1.25)
   group.add(hemi)
   lights.push(hemi)
 
@@ -608,7 +801,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     const tube = fluorescentTube(1.3)
     at(tube, 0, H - 0.08, tubePositions[i])
     group.add(tube)
-    const light = new THREE.PointLight(0xfff3e0, i === 0 ? 10 : 7, 10, 1.5)
+    const light = new THREE.PointLight(0xf2f7e8, i === 0 ? 10 : 7, 10, 1.5)
     at(light, 0, H - 0.25, tubePositions[i])
     group.add(light)
     lights.push(light)
@@ -659,7 +852,15 @@ function buildStockedShelf(
   slots: Map<string, ProductSlots>,
 ): THREE.Group {
   const group = new THREE.Group()
-  const unit = shelfUnit(width, height, depth, levels, darkMetalMaterial(), metalMaterial())
+  // Painted green cubby shelving, wall-to-wall, like the reference warungs.
+  const unit = shelfUnit(
+    width,
+    height,
+    depth,
+    levels,
+    plainMaterial('shelf-green-dark', 0x14532d),
+    plainMaterial('shelf-green', 0x1e7a4f),
+  )
   group.add(unit)
 
   const fixture = FIXTURES.find((f) => f.id === fixtureId)
@@ -673,19 +874,28 @@ function buildStockedShelf(
     const level = Math.floor(index / perLevel)
     const slotInLevel = index % perLevel
     const y = 0.14 + (level * (height - 0.2)) / (levels - 1)
-    const cols = perLevel === 1 ? 0 : (-width / 2 + 0.32) + (slotInLevel * (width - 0.64)) / (perLevel - 1)
+    const xPos = perLevel === 1 ? 0 : (-width / 2 + 0.32) + (slotInLevel * (width - 0.64)) / (perLevel - 1)
+    // Facings span their shelf segment (padat!): a narrow centred row on a
+    // 2.6 m shelf was the main reason the shop felt generic/empty.
+    const big = product.kind === 'sack' || product.kind === 'tray'
+    const slotCols = product.kind === 'bottle' ? 8 : big ? 4 : capacity
+    const segmentWidth = width / perLevel
+    const spacingX =
+      product.kind === 'bottle'
+        ? 0.09
+        : Math.min(big ? 0.38 : 0.22, (segmentWidth - 0.25) / Math.max(slotCols - 1, 1))
     const slot = makeSlots(
       group,
       pid,
       capacity,
-      product.kind === 'bottle' ? 6 : 8,
-      product.kind === 'bottle' ? 0.085 : 0.12,
-      product.kind === 'bottle' ? 0.07 : 0.05,
+      slotCols,
+      spacingX,
+      big ? 0.14 : 0.06,
       y,
       product.kind === 'bottle' ? 'bottle' : 'packet',
     )
     // The slot mesh sits at the shelf position; fillGrid lays instances around it.
-    at(slot.mesh, cols, 0, depth / 2 - 0.12)
+    at(slot.mesh, xPos, 0, depth / 2 - 0.12)
     slot.sync(stock?.[pid] ?? 0)
     slots.set(`${fixtureId}::${pid}`, slot)
   })
@@ -731,6 +941,13 @@ function buildFridge(bottles: number, slots: Map<string, ProductSlots>): THREE.G
       // Split the total across the three shelves so a full fridge looks full.
       const share = i === 0 ? Math.min(bottles, 8) : i === 1 ? Math.min(Math.max(bottles - 8, 0), 8) : Math.min(Math.max(bottles - 16, 0), 8)
       slot.sync(share)
+      // syncStock passes the TOTAL bottle count to every slot; without this
+      // wrapper each of the three rows showed min(total, 8) and the fridge
+      // visually tripled its stock after the first state change.
+      const rowSync = slot.sync
+      slot.sync = (total: number) => {
+        rowSync(Math.min(Math.max(total - i * 8, 0), 8))
+      }
       slots.set(`kulkas::air-mineral::${i}`, slot)
     })
   }
@@ -772,7 +989,7 @@ function buildDisplayCounter(fixtureId: string, stock: ShelfStock, slots: Map<st
   for (const pid of fixture?.products ?? []) {
     const product = PRODUCT_MAP[pid]
     if (!product) continue
-    const slot = makeSlots(group, pid, 8, 4, 0.1, 0.05, 0.8, product.kind === 'bottle' ? 'bottle' : 'packet')
+    const slot = makeSlots(group, pid, 12, 6, 0.09, 0.06, 0.8, product.kind === 'bottle' ? 'bottle' : 'packet')
     at(slot.mesh, -0.5 + slotIndex * 0.5, 0, 0)
     slot.sync(stock[pid] ?? 0)
     slots.set(`${fixtureId}::${pid}`, slot)

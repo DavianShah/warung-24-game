@@ -7,6 +7,8 @@ import * as THREE from 'three'
 import {
   asphaltTexture,
   cardboardTexture,
+  cartonTexture,
+  priceSignTexture,
   ceilingTexture,
   clockTexture,
   curtainTexture,
@@ -173,6 +175,18 @@ export function plainMaterial(key: string, color: number): THREE.MeshLambertMate
 
 export function posterMaterial(key: string, map: THREE.Texture): THREE.MeshLambertMaterial {
   return get(`poster:${key}`, () => new THREE.MeshLambertMaterial({ map }))
+}
+
+export function cartonMaterial(brand: string, color: string, sub: string): THREE.MeshLambertMaterial {
+  return get(`carton:${brand}:${sub}`, () =>
+    new THREE.MeshLambertMaterial({ map: cartonTexture(brand, color, sub) }),
+  )
+}
+
+export function priceSignMaterial(text: string): THREE.MeshBasicMaterial {
+  return get(`pricesign:${text}`, () =>
+    new THREE.MeshBasicMaterial({ map: priceSignTexture(text) }),
+  )
 }
 
 export function signTextureMaterial(): THREE.MeshLambertMaterial {

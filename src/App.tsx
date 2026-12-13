@@ -10,6 +10,7 @@ import AudioControls from './components/AudioControls'
 import TouchControls from './components/TouchControls'
 import DebugOverlay from './components/DebugOverlay'
 import StartScreen from './components/StartScreen'
+import OrderTicket from './components/OrderTicket'
 import type { HitInteractable } from './game/InteractionSystem'
 import type { Game } from './game/Game'
 import type { CustomerOrder } from './game/state'
@@ -32,6 +33,9 @@ export default function App() {
     gameRef.current?.input.exitPointerLock()
   }, [])
   const closePanel = useCallback(() => {
+    // The E press that closes a panel also lands in world input; drop it so
+    // the panel does not instantly reopen on the next frame.
+    gameRef.current?.input.clearPending()
     setOpenFixture(null)
   }, [])
 
@@ -45,6 +49,20 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // Front order is a snapshot; refresh it so patience, phase and the
+  // checkout button never show stale values.
+  useEffect(() => {
+    if (!started) return
+    const t = setInterval(() => {
+      const game = gameRef.current
+      if (!game) return
+      const order = game.customers.front?.order ?? null
+      setFrontOrder(order ? { ...order } : null)
+      setQueueLength(game.customers.queue.length)
+    }, 400)
+    return () => clearInterval(t)
+  }, [started])
 
   const paused = openFixture !== null
 
@@ -68,10 +86,10 @@ export default function App() {
             setFrontOrder(order ? { ...order } : null)
             setQueueLength(game.customers.queue.length)
           }
-          game.onSale = (productId, qty, total, customer) => {
+          game.onSale = (summary, total, customer) => {
             window.dispatchEvent(
               new CustomEvent('warung:sale', {
-                detail: { productId, qty, total, customer, id: Date.now() },
+                detail: { summary, total, customer, id: Date.now() },
               }),
             )
           }
@@ -86,6 +104,7 @@ export default function App() {
 
       {started && <Crosshair active={target !== null} />}
       {started && !paused && <InteractPrompt target={target} touch={touch} />}
+      {started && <OrderTicket order={frontOrder} queueLength={queueLength} />}
       {started && <CashHud />}
       {started && <Hotbar />}
       {started && <SaleToast />}
@@ -114,7 +133,7 @@ export default function App() {
 
       {!started && <StartScreen touch={touch} locked={false} onStart={start} />}
       {started && !touch && !locked && !paused && (
-        <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 rounded bg-black/50 px-3 py-1 text-[11px] text-neutral-400">
+        <div className="cardboard-tag pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 rounded-sm px-3 py-1 text-[11px] font-bold">
           Klik layar untuk menangkap mouse · Esc untuk lepas
         </div>
       )}
