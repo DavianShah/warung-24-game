@@ -632,23 +632,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   // Slow lazy spin, ~1 turn every 5 seconds.
   animations.push({ object: fanBlades, speed: (Math.PI * 2) / 5 })
 
-  // Cigarette display rack behind the counter: rows of packs, fictional brand.
-  const cigRack = new THREE.Group()
-  const rackBack = boxMesh(0.7, 0.5, 0.04, woodMaterial())
-  at(rackBack, 0, 0.25, 0)
-  cigRack.add(rackBack)
-  const packColors = [0xb5423a, 0x2f6b4f, 0x3a4d8f, 0xd9b23a]
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 5; col++) {
-      const pack = boxMesh(0.1, 0.13, 0.03, plainMaterial(`cig-${(row + col) % 4}`, packColors[(row + col) % 4]))
-      at(pack, -0.28 + col * 0.14, 0.1 + row * 0.15, 0.035)
-      cigRack.add(pack)
-    }
-  }
-  at(cigRack, -1.72, 1.35, D / 2 - 0.12)
-  cigRack.rotation.y = Math.PI
-  group.add(cigRack)
-
   // Flip calendar on the counter: a day nobody will ever know.
   const flipCal = new THREE.Group()
   const calBase = boxMesh(0.2, 0.03, 0.12, plainMaterial('cal-stand', 0x3a3630))
