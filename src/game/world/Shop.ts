@@ -245,7 +245,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const extTrim = plainMaterial('ext-trim', 0x1e7a4f)
   for (const sx of [-1, 1]) {
     const side = boxMesh(0.14, H + 0.25, D + 0.2, extWall)
-    at(side, sx * (W / 2 + 0.07), (H + 0.25) / 2, 0)
+    at(side, sx * (W / 2 + 0.08), (H + 0.25) / 2, 0) // inner face 1cm off the interior plane: no z-fight
     side.castShadow = true
     side.receiveShadow = true
     group.add(side)
@@ -259,7 +259,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     group.add(pillar)
   }
   const backExt = boxMesh(W + 0.28, H + 0.25, 0.14, extWall)
-  at(backExt, 0, (H + 0.25) / 2, -D / 2 - 0.07)
+  at(backExt, 0, (H + 0.25) / 2, -D / 2 - 0.08) // ditto for the back wall
   group.add(backExt)
   // Parapet band + full-width sign board.
   const parapet = boxMesh(W + 0.5, 0.95, 0.3, extTrim)

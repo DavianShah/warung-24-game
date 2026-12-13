@@ -155,10 +155,20 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
     const hijabMat = new THREE.MeshLambertMaterial({
       color: new THREE.Color(HIJAB_COLORS[Math.abs(seed + 1) % HIJAB_COLORS.length]),
     })
-    // Partial sphere/cylinder leaving the face open: a full cap sphere sat
-    // in FRONT of the face plane and swallowed it (playtest screenshot).
+    // Two-part cap: a full-circle dome over the crown plus a lower shell
+    // with the face opening. One partial shell from the pole left the
+    // forehead/crown exposed (bald look); a full sphere swallowed the face.
+    // Both share radius/scale/position and meet at theta = PI * 0.3, so
+    // there is no seam gap; the dome edge sits at y~0.098, above the eyes.
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.13, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.3),
+      hijabMat,
+    )
+    dome.scale.set(0.98, 1.12, 1.04)
+    dome.position.set(0, 0.012, -0.012)
+    headGroup.add(dome)
     const cap = new THREE.Mesh(
-      new THREE.SphereGeometry(0.13, 14, 12, Math.PI / 2 + 0.72, Math.PI * 2 - 1.44, 0, Math.PI * 0.92),
+      new THREE.SphereGeometry(0.13, 14, 12, Math.PI / 2 + 0.72, Math.PI * 2 - 1.44, Math.PI * 0.3, Math.PI * 0.62),
       hijabMat,
     )
     cap.scale.set(0.98, 1.12, 1.04)
