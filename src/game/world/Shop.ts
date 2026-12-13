@@ -230,15 +230,105 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(shutter, 0, H - 0.85, D / 2 - 0.05)
   group.add(shutter)
 
-  // Sign above the opening (outside face).
-  const sign = poster(1.6, 0.8, signTextureMaterial())
-  at(sign, 0, H - 0.45, D / 2 + 0.02)
-  group.add(sign)
-
   // Threshold strip.
   const threshold = boxMesh(W - 2.4, 0.02, 0.3, plainMaterial('threshold', 0x6f6a62))
   at(threshold, 0, 0.02, D / 2 - 0.15)
   group.add(threshold)
+
+  // ---------------------------------------------------------- exterior shell
+  // From the road the shop must read as a building, not a random box: solid
+  // exterior walls (interior planes are single-sided), parapet + big sign,
+  // pitched roof, corrugated awning (kanopi) over the forecourt on poles,
+  // facade pillars, banner, foundation step and warm bulbs under the awning.
+  const extWall = plainMaterial('ext-wall', 0xd8c8a8)
+  const extTrim = plainMaterial('ext-trim', 0x1e7a4f)
+  for (const sx of [-1, 1]) {
+    const side = boxMesh(0.14, H + 0.25, D + 0.2, extWall)
+    at(side, sx * (W / 2 + 0.07), (H + 0.25) / 2, 0)
+    side.castShadow = true
+    side.receiveShadow = true
+    group.add(side)
+    const stripe = boxMesh(0.16, 0.5, D + 0.22, extTrim)
+    at(stripe, sx * (W / 2 + 0.07), 0.55, 0)
+    group.add(stripe)
+    // Facade pillars framing the opening.
+    const pillar = boxMesh(0.34, H + 0.25, 0.34, extTrim)
+    at(pillar, sx * (W / 2 - 0.17), (H + 0.25) / 2, D / 2 + 0.1)
+    pillar.castShadow = true
+    group.add(pillar)
+  }
+  const backExt = boxMesh(W + 0.28, H + 0.25, 0.14, extWall)
+  at(backExt, 0, (H + 0.25) / 2, -D / 2 - 0.07)
+  group.add(backExt)
+  // Parapet band + full-width sign board.
+  const parapet = boxMesh(W + 0.5, 0.95, 0.3, extTrim)
+  at(parapet, 0, H + 0.42, D / 2 + 0.05)
+  parapet.castShadow = true
+  group.add(parapet)
+  const bigSign = poster(W + 0.3, 0.82, signTextureMaterial())
+  at(bigSign, 0, H + 0.42, D / 2 + 0.21)
+  group.add(bigSign)
+  // Pitched corrugated roof behind the parapet.
+  for (const sgn of [-1, 1]) {
+    const slab = boxMesh(W + 0.7, 0.07, D / 2 + 0.7, metalMaterial())
+    at(slab, 0, H + 0.95, sgn * (D / 4))
+    slab.rotation.x = sgn * 0.24
+    slab.castShadow = true
+    group.add(slab)
+  }
+  const ridge = boxMesh(W + 0.7, 0.12, 0.3, plainMaterial('ridge', 0x8a4a38))
+  at(ridge, 0, H + 1.32, 0)
+  group.add(ridge)
+  // Awning (kanopi) over the forecourt where customers queue.
+  const awning = boxMesh(W + 0.9, 0.06, 2.3, plainMaterial('kanopi', 0x2e7d5b))
+  at(awning, 0, 2.82, D / 2 + 1.05)
+  awning.rotation.x = 0.13
+  awning.castShadow = true
+  group.add(awning)
+  const awningEdge = boxMesh(W + 0.9, 0.22, 0.05, plainMaterial('kanopi-edge', 0xf5b921))
+  at(awningEdge, 0, 2.62, D / 2 + 2.18)
+  group.add(awningEdge)
+  for (const sx of [-1, 1]) {
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.04, 0.04, 2.68, 8),
+      darkMetalMaterial(),
+    )
+    pole.position.set(sx * (W / 2 + 0.25), 1.34, D / 2 + 2.05)
+    pole.castShadow = true
+    group.add(pole)
+    collider(colliders, sx * (W / 2 + 0.25), D / 2 + 2.05, 0.24, 0.24)
+  }
+  // Banner under the awning + warm bulbs.
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.4), priceSignMaterial('MURAH - LENGKAP - BUKA 24 JAM'))
+  at(banner, 0, 2.38, D / 2 + 2.16)
+  group.add(banner)
+  for (const bx of [-1.8, 0, 1.8]) {
+    const bulbMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 8, 6),
+      new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
+    )
+    bulbMesh.position.set(bx, 2.55, D / 2 + 1.5)
+    group.add(bulbMesh)
+  }
+  const awningLight = new THREE.PointLight(0xffc478, 9, 9, 1.6)
+  awningLight.position.set(0, 2.45, D / 2 + 1.4)
+  group.add(awningLight)
+  lights.push(awningLight)
+  // Foundation step + exterior posters + AC unit on the side wall.
+  const step = boxMesh(W + 0.6, 0.12, 1.1, plainMaterial('step', 0x9a8f7d))
+  at(step, 0, 0.06, D / 2 + 0.45)
+  step.receiveShadow = true
+  group.add(step)
+  const ac = boxMesh(0.24, 0.62, 0.85, plainMaterial('ac-unit', 0xd8d8d2))
+  at(ac, W / 2 + 0.26, 2.3, 1.2)
+  group.add(ac)
+  const extPoster = poster(
+    0.62,
+    0.92,
+    new THREE.MeshLambertMaterial({ map: posterTexture('ext-kopi', '#6b3a1f', '#f5b921') }),
+  )
+  at(extPoster, -(W / 2 - 0.6), 1.65, D / 2 + 0.03)
+  group.add(extPoster)
 
   // The street/kampung now lives in Environment.ts (houses, road, life,
   // day/night). The shop shell only owns the interior + front opening.

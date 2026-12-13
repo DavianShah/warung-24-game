@@ -119,3 +119,14 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   skin-tone variation, sandals. Procedural, no external 3D asset.
 - Build: JS 824.32 kB / 229.26 kB gzip, CSS 28.25 kB / 6.23 kB gzip.
   Typecheck + build pass. FPS/mobile/visuals: not verified on real hardware.
+
+### Playtest fixes (screenshots, 2026-12-13)
+- Hijab no longer swallows the face: partial cap/drape with a real face
+  opening. Speech bubbles smaller; HUD clock moved clear of the order ticket.
+- Motorcycle rider sits on the seat instead of floating standing on the bike;
+  bike gains floorboard + rear box so it reads as a motor, not a cart.
+- Shop exterior rebuilt so it reads as a building from the road: solid
+  exterior walls with green stripe, facade pillars, parapet with full-width
+  sign, pitched roof, corrugated awning (kanopi) on poles over the queue
+  forecourt, banner, warm bulbs, foundation step, AC unit. Trees smaller,
+  neighbour houses closer, street lamps brighter.
