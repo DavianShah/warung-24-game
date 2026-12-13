@@ -33,6 +33,7 @@ import {
   cardboardMaterial,
   cartonMaterial,
   priceSignMaterial,
+  bannerMaterial,
   ceilingMaterial,
   clockMaterial,
   counterMaterial,
@@ -299,7 +300,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     collider(colliders, sx * (W / 2 + 0.25), D / 2 + 2.05, 0.24, 0.24)
   }
   // Banner under the awning + warm bulbs.
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.4), priceSignMaterial('MURAH - LENGKAP - BUKA 24 JAM'))
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.48), bannerMaterial('MURAH - LENGKAP - BUKA 24 JAM'))
   at(banner, 0, 2.38, D / 2 + 2.16)
   group.add(banner)
   for (const bx of [-1.8, 0, 1.8]) {

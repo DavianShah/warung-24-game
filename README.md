@@ -130,3 +130,14 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   sign, pitched roof, corrugated awning (kanopi) on poles over the queue
   forecourt, banner, warm bulbs, foundation step, AC unit. Trees smaller,
   neighbour houses closer, street lamps brighter.
+
+### Playtest fixes 2 (street screenshot)
+- "Random boxes in the road" were warteg stools: solid cubes placed on the
+  asphalt. Now real legged stools on the sidewalk; chickens got legs/beak/
+  tail and moved off the road.
+- Signs clipped ("ARUNG", "ENGKAP-BU", "RTEG BAROK"): sign/banner textures
+  are now wide canvases matching their plane aspect with text fitted to the
+  canvas, so nothing is cut off or stretched.
+- Daster skirt and sarung now sway with the walk cycle (waist pivot) and
+  legs take shorter steps under cloth, so feet no longer poke out of a
+  frozen garment.

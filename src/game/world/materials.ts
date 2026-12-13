@@ -9,6 +9,7 @@ import {
   cardboardTexture,
   cartonTexture,
   priceSignTexture,
+  bannerTexture,
   ceilingTexture,
   clockTexture,
   curtainTexture,
@@ -186,6 +187,12 @@ export function cartonMaterial(brand: string, color: string, sub: string): THREE
 export function priceSignMaterial(text: string): THREE.MeshBasicMaterial {
   return get(`pricesign:${text}`, () =>
     new THREE.MeshBasicMaterial({ map: priceSignTexture(text) }),
+  )
+}
+
+export function bannerMaterial(text: string, bg?: string, fg?: string): THREE.MeshBasicMaterial {
+  return get(`banner:${text}:${bg ?? ''}`, () =>
+    new THREE.MeshBasicMaterial({ map: bannerTexture(text, bg, fg) }),
   )
 }
 

@@ -8,7 +8,7 @@
 import * as THREE from 'three'
 import { buildPerson } from '../npc/CustomerSystem'
 import { facadeTexture } from './textures'
-import { asphaltMaterial, plainMaterial, priceSignMaterial } from './materials'
+import { asphaltMaterial, bannerMaterial, plainMaterial } from './materials'
 import { at, boxMesh } from './props'
 
 export interface Environment {
@@ -338,24 +338,32 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   at(tarp, 0, 2.32, 0.25)
   tarp.rotation.x = 0.16
   warteg.add(tarp)
-  const banner = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.42), priceSignMaterial('WARTEG BAROKAH'))
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.34), bannerMaterial('WARTEG BAROKAH', '#fff7e0', '#8a2c26'))
   at(banner, 0, 2.02, 0.98)
   warteg.add(banner)
   for (let i = 0; i < 3; i++) {
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.2, 10), plainMaterial('pot', 0xb8bcc0))
     pot.position.set(-0.7 + i * 0.55, 1.22, 0.55)
     warteg.add(pot)
-    const stool = boxMesh(0.34, 0.45, 0.34, plainMaterial(`stool-${i}`, [0xc93a2e, 0x2e7fc2, 0x2ea84f][i]))
-    at(stool, -0.8 + i * 0.8, 0.225, 1.35)
+    const stool = new THREE.Group()
+    const seat = boxMesh(0.34, 0.05, 0.34, plainMaterial(`stool-${i}`, [0xc93a2e, 0x2e7fc2, 0x2ea84f][i]))
+    at(seat, 0, 0.44, 0)
+    stool.add(seat)
+    for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      const leg = boxMesh(0.045, 0.44, 0.045, plainMaterial(`stool-${i}`, [0xc93a2e, 0x2e7fc2, 0x2ea84f][i]))
+      at(leg, lx * 0.13, 0.22, lz * 0.13)
+      stool.add(leg)
+    }
+    at(stool, -0.8 + i * 0.8, 0, 1.05)
     warteg.add(stool)
   }
   const cook = buildPerson(0xd9a441, 'Bu Warteg', 3)
   cook.group.position.set(0.5, 0, -0.85)
   warteg.add(cook.group)
-  at(warteg, -4.6, 0, 5.9)
+  at(warteg, -4.6, 0, 5.45)
   warteg.rotation.y = 0.12
   group.add(warteg)
-  collider(colliders, -4.6, 5.9, 2.8, 1.6, 2.4)
+  collider(colliders, -4.6, 5.45, 2.8, 1.6, 2.4)
 
   // Trees, poles with sagging wires, street lamps.
   const lampLights: THREE.PointLight[] = []
@@ -456,7 +464,20 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
     const comb = boxMesh(0.05, 0.05, 0.02, plainMaterial('comb', 0xc93a2e))
     at(comb, 0.13, 0.33, 0)
     c.add(comb)
-    c.position.set(-3.4 + i * 0.5, 0, 7.1 + (i % 2) * 0.4)
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.07, 6), plainMaterial('beak', 0xf5b921))
+    beak.rotation.z = -Math.PI / 2
+    beak.position.set(0.2, 0.26, 0)
+    c.add(beak)
+    const tail = boxMesh(0.12, 0.1, 0.03, plainMaterial(`ayam-${i}`, [0xf2ead8, 0xb57a4e, 0x8a5a3a][i]))
+    at(tail, -0.14, 0.26, 0)
+    tail.rotation.z = 0.7
+    c.add(tail)
+    for (const lz of [-0.04, 0.04]) {
+      const leg = boxMesh(0.015, 0.12, 0.015, plainMaterial('beak', 0xf5b921))
+      at(leg, 0, 0.06, lz)
+      c.add(leg)
+    }
+    c.position.set(-3.3 + i * 0.45, 0, 6.15 + (i % 2) * 0.25)
     chickens.push(c)
     group.add(c)
   }
@@ -518,8 +539,13 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       w.p.group.position.x = w.x
       w.p.group.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2
       const swing = Math.sin(w.t * 7) * 0.55
-      w.p.legs[0].rotation.x = swing
-      w.p.legs[1].rotation.x = -swing
+      const legSwing = w.p.garment ? swing * 0.55 : swing
+      w.p.legs[0].rotation.x = legSwing
+      w.p.legs[1].rotation.x = -legSwing
+      if (w.p.garment) {
+        w.p.garment.rotation.x = swing * 0.32
+        w.p.garment.rotation.z = Math.cos(w.t * 7) * 0.05
+      }
       w.p.arms[0].rotation.x = -swing * 0.7
       w.p.arms[1].rotation.x = swing * 0.7
       w.p.group.position.y = Math.abs(Math.sin(w.t * 7)) * 0.03
