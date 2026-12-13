@@ -1075,13 +1075,26 @@ function buildFridge(bottles: number, slots: Map<string, ProductSlots>): THREE.G
   const h = 1.95
   const d = 0.6
 
-  const body = boxMesh(w, h, d, fridgeBodyMaterial())
-  at(body, 0, h / 2, 0)
-  group.add(body)
+  // Thin panels, not a solid box: the solid body hid the glow plane and
+  // bottles inside it, so the fridge rendered as a plain box.
+  const t = 0.04
+  const panels: [number, number, number, number, number, number][] = [
+    // [width, height, depth, x, y, z]
+    [w, h, t, 0, h / 2, -d / 2 + t / 2], // back
+    [t, h, d, -w / 2 + t / 2, h / 2, 0], // left
+    [t, h, d, w / 2 - t / 2, h / 2, 0], // right
+    [w, t, d, 0, h - t / 2, 0], // top
+    [w, t, d, 0, t / 2, 0], // bottom
+  ]
+  for (const [pw, ph, pd, px, py, pz] of panels) {
+    const panel = boxMesh(pw, ph, pd, fridgeBodyMaterial())
+    at(panel, px, py, pz)
+    group.add(panel)
+  }
 
-  // Interior glow plane.
+  // Interior glow plane against the back panel.
   const glow = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.1, h - 0.3), fridgeGlowMaterial())
-  at(glow, 0, h / 2, d / 2 - 0.02)
+  at(glow, 0, h / 2, -d / 2 + t + 0.01)
   group.add(glow)
 
   // Glass door.
