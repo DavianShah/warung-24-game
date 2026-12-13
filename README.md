@@ -192,3 +192,5 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   preserved), metalness 0 / roughness 1, per-material recolor.
 - Head/hip accessories placed from measured mesh bounds.
 - Pouch is a subdivided pillow box with crimped seals, not a sphere.
+
+Rider pose: CC0 pack has no sitting clip, so riders are posed once in code from MOTOR_ANCHORS (seat/footrests/grips), no mixer while riding, helmet always. Debug: open with ?debugRider=1 for a stationary rider + anchor markers on the forecourt.
