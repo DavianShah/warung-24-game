@@ -5,7 +5,7 @@ interface Props {
   audio: AudioSystem | null
 }
 
-/** Mute toggle and volume slider, bottom right, keyboard friendly (M / [ ]). */
+/** Mute toggle and volume slider, top right under the clock, keyboard friendly (M / [ ]). */
 export default function AudioControls({ audio }: Props) {
   const [muted, setMuted] = useState(audio?.muted ?? false)
   const [volume, setVolume] = useState(audio?.volume ?? 0.6)
@@ -36,7 +36,7 @@ export default function AudioControls({ audio }: Props) {
   if (!audio) return null
 
   return (
-    <div className="chalkboard pointer-events-auto absolute right-3 top-[4.25rem] z-10 flex items-center gap-2 rounded-md px-2 py-1.5">
+    <div className="chalkboard pointer-events-auto absolute right-3 top-[6.75rem] z-10 flex items-center gap-2 rounded-md px-2 py-1.5">
       <button
         onClick={() => {
           audio.setMuted(!audio.muted)

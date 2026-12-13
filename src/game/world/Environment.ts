@@ -294,7 +294,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
     [0.6, 13.7, 5, '#f2ddb8', '#a85a2e'],
     [5.6, 13.8, 4.8, '#d8b8cc', '#7a3a5e'],
     [10.4, 13.6, 5.2, '#bcd0e8', '#33507a'],
-    [-6.1, 3.1, 5, '#e8d8b0', '#6b5a2e'],
+    [-7.6, 3.1, 5, '#e8d8b0', '#6b5a2e'],
     [6.2, 3.2, 5.2, '#c8e0d0', '#2e5e4a'],
   ]
   houseDefs.forEach(([x, z, w, baseCol, trim], i) => {
@@ -360,15 +360,15 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   const cook = buildPerson(0xd9a441, 'Bu Warteg', 3)
   cook.group.position.set(0.5, 0, -0.85)
   warteg.add(cook.group)
-  at(warteg, -4.6, 0, 5.45)
+  at(warteg, -4.6, 0, 4.9)
   warteg.rotation.y = 0.12
   group.add(warteg)
-  collider(colliders, -4.6, 5.45, 2.8, 1.6, 2.4)
+  collider(colliders, -4.6, 4.9, 2.8, 1.6, 2.4)
 
   // Trees, poles with sagging wires, street lamps.
   const lampLights: THREE.PointLight[] = []
   const lampGlows: THREE.Mesh[] = []
-  for (const [x, z, s] of [[-4.9, 6.15, 0.78], [5.1, 6.25, 0.85], [-8.5, 11.4, 0.95], [8.8, 11.5, 0.85], [12.5, 6.3, 1], [-12.8, 6.2, 0.9]] as const) {
+  for (const [x, z, s] of [[-7, 6.15, 0.78], [5.1, 6.25, 0.85], [-8.5, 11.4, 0.95], [8.8, 11.5, 0.85], [12.5, 6.3, 1], [-12.8, 6.2, 0.9]] as const) {
     group.add(tree(x, z, s))
     collider(colliders, x, z, 0.4, 0.4, 2.5)
   }

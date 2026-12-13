@@ -140,7 +140,7 @@ export default function App() {
 
       {!started && <StartScreen touch={touch} locked={false} onStart={start} />}
       {started && (
-        <div className="price-tag pointer-events-none absolute right-3 top-16 z-10 rounded-sm px-2.5 py-1 font-mono text-sm font-black">
+        <div className="price-tag pointer-events-none absolute right-3 top-[4.25rem] z-10 rounded-sm px-2.5 py-1 font-mono text-sm font-black">
           {clock}
         </div>
       )}
