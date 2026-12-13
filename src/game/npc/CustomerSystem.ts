@@ -518,6 +518,9 @@ export class CustomerSystem {
         }
       }
 
+      // Only the front customer's order bubble shows; queued bubbles overlap.
+      a.bubble.visible = a.slot === 0 && !a.leaving
+
       // Walk cycle while moving; subtle idle sway when standing.
       const moving = pos.distanceToSquared(a.target) > 0.02
       if (moving) {
