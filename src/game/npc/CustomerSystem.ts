@@ -520,6 +520,8 @@ export class CustomerSystem {
       // Walk cycle while moving; subtle idle sway when standing.
       const moving = pos.distanceToSquared(a.target) > 0.02
       if (moving) {
+        // Face where we are walking; arrival code turns them to the counter.
+        a.group.rotation.y = Math.atan2(a.target.x - pos.x, a.target.z - pos.z)
         a.walkTime += dt * 8
         const swing = Math.sin(a.walkTime) * 0.5
         // Under a daster/sarung the legs take very short steps and the cloth
