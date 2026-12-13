@@ -119,63 +119,139 @@ function tree(x: number, z: number, s = 1): THREE.Group {
   return g
 }
 
+/**
+ * Rounded underbone/scooter build (bebek): curved leg shield, step-through
+ * floorboard, spoked wheels, front fork, handlebars with mirrors, seat,
+ * exhaust. Original generic design, no brand logos or model replica.
+ * Forward is +x; wheels exposed in userData for traffic spin.
+ */
 function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
   const g = new THREE.Group()
   const bodyMat = plainMaterial(`motor-${color}`, color)
   const dark = plainMaterial('motor-dark', 0x1c1c1e)
-  const body = boxMesh(0.95, 0.24, 0.26, bodyMat)
-  at(body, -0.05, 0.44, 0)
-  const floorboard = boxMesh(0.42, 0.06, 0.3, dark)
-  at(floorboard, 0.28, 0.3, 0)
-  g.add(floorboard)
-  const rearBox = boxMesh(0.34, 0.3, 0.34, dark)
-  at(rearBox, -0.62, 0.82, 0)
-  g.add(rearBox)
-  body.rotation.z = 0.08
-  g.add(body)
-  const front = boxMesh(0.34, 0.55, 0.26, bodyMat)
-  at(front, 0.52, 0.62, 0)
-  front.rotation.z = -0.35
-  g.add(front)
-  const seat = boxMesh(0.62, 0.11, 0.3, dark)
-  at(seat, -0.22, 0.72, 0)
-  g.add(seat)
-  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.07, 10),
-    new THREE.MeshBasicMaterial({ color: 0xfff2b8 }))
-  lamp.position.set(0.72, 0.72, 0)
-  lamp.rotation.y = Math.PI / 2
-  g.add(lamp)
-  const bars = boxMesh(0.05, 0.05, 0.52, dark)
-  at(bars, 0.42, 0.98, 0)
-  g.add(bars)
-  for (const wx of [-0.52, 0.58]) {
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.055, 8, 16), dark)
-    wheel.position.set(wx, 0.24, 0)
-    g.add(wheel)
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 8), plainMaterial('hub', 0x9a9a9a))
-    hub.rotation.x = Math.PI / 2
-    hub.position.set(wx, 0.24, 0)
-    g.add(hub)
+  const chrome = plainMaterial('motor-chrome', 0xb8bcc0)
+  const add = (mesh: THREE.Mesh, x: number, y: number, z: number): THREE.Mesh => {
+    mesh.position.set(x, y, z)
+    g.add(mesh)
+    return mesh
   }
-  const exhaust = boxMesh(0.55, 0.07, 0.07, plainMaterial('exhaust', 0xb8b8b8))
-  at(exhaust, -0.35, 0.3, 0.17)
-  g.add(exhaust)
+  const ball = (r: number, mat: THREE.Material, sx: number, sy: number, sz: number): THREE.Mesh => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat)
+    m.scale.set(sx, sy, sz)
+    return m
+  }
+  const tube = (
+    from: [number, number, number],
+    to: [number, number, number],
+    r: number,
+    mat: THREE.Material,
+  ): THREE.Mesh => {
+    const a = new THREE.Vector3(...from)
+    const b = new THREE.Vector3(...to)
+    const len = a.distanceTo(b)
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat)
+    m.position.copy(a).add(b).multiplyScalar(0.5)
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize())
+    g.add(m)
+    return m
+  }
+
+  // Rounded bodywork: rear cowl, side covers, leg shield, front apron.
+  add(ball(0.3, bodyMat, 1.7, 0.62, 0.52), -0.32, 0.58, 0)
+  add(ball(0.24, bodyMat, 1.5, 0.7, 0.58), 0.02, 0.46, 0)
+  const shield = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.34, 0.38, 0.62, 14, 1, false, -0.7, 1.4),
+    bodyMat,
+  )
+  shield.rotation.z = -0.28
+  shield.rotation.y = Math.PI / 2
+  add(shield, 0.42, 0.62, 0)
+  add(ball(0.2, bodyMat, 0.8, 1.15, 0.72), 0.55, 0.78, 0)
+  // Floorboard + centre tunnel.
+  add(ball(0.2, dark, 1.25, 0.18, 0.85), 0.24, 0.3, 0)
+  add(ball(0.16, bodyMat, 1.6, 0.55, 0.6), 0.05, 0.42, 0)
+  // Seat: long rounded saddle + rear rack + delivery box.
+  add(ball(0.24, dark, 1.55, 0.34, 0.66), -0.28, 0.78, 0)
+  add(ball(0.17, dark, 1.05, 0.95, 1.0), -0.72, 0.92, 0)
+  // Engine block + exhaust with tapered muffler.
+  add(ball(0.17, chrome, 1.2, 0.8, 0.8), -0.08, 0.3, 0)
+  tube([0.05, 0.26, 0.1], [-0.38, 0.3, 0.16], 0.028, chrome)
+  const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.42, 10), chrome)
+  muffler.rotation.z = Math.PI / 2 - 0.06
+  add(muffler, -0.58, 0.32, 0.17)
+  // Front fork (twin legs), steering column, handlebars, mirrors.
+  for (const sz of [-1, 1]) {
+    tube([0.58, 0.26, sz * 0.055], [0.47, 0.92, sz * 0.045], 0.022, chrome)
+    tube([0.47, 0.92, sz * 0.045], [0.42, 1.02, sz * 0.05], 0.026, bodyMat)
+  }
+  tube([0.42, 1.02, -0.27], [0.42, 1.04, 0.27], 0.018, chrome)
+  for (const sz of [-1, 1]) {
+    tube([0.42, 1.03, sz * 0.2], [0.4, 1.04, sz * 0.3], 0.026, dark)
+    tube([0.42, 1.04, sz * 0.16], [0.36, 1.22, sz * 0.24], 0.01, dark)
+    const mirror = ball(0.055, dark, 0.45, 0.85, 1.25)
+    add(mirror, 0.35, 1.25, sz * 0.26)
+    const glass = ball(0.048, chrome, 0.3, 0.75, 1.1)
+    add(glass, 0.335, 1.25, sz * 0.26)
+  }
+  // Headlamp + tail lamp + indicators.
+  add(ball(0.075, new THREE.MeshBasicMaterial({ color: 0xfff2b8 }), 0.7, 1, 1.25), 0.68, 0.86, 0)
+  add(ball(0.045, new THREE.MeshBasicMaterial({ color: 0xd92b2b }), 0.6, 0.8, 1.3), -0.82, 0.68, 0)
+  for (const sz of [-1, 1]) {
+    add(ball(0.028, new THREE.MeshBasicMaterial({ color: 0xf5a623 }), 0.7, 0.8, 0.8), 0.62, 0.74, sz * 0.17)
+  }
+  // Spoked wheels with fenders.
+  const wheels: THREE.Group[] = []
+  for (const wx of [-0.58, 0.58]) {
+    const wheel = new THREE.Group()
+    wheel.position.set(wx, 0.26, 0)
+    const tire = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.05, 10, 22), dark)
+    wheel.add(tire)
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.016, 8, 22), chrome)
+    wheel.add(rim)
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.165, 5), chrome)
+      spoke.position.set(Math.cos(a) * 0.0825, Math.sin(a) * 0.0825, (i % 2 ? 1 : -1) * 0.012)
+      spoke.rotation.z = a - Math.PI / 2
+      wheel.add(spoke)
+    }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.07, 10), chrome)
+    hub.rotation.x = Math.PI / 2
+    wheel.add(hub)
+    g.add(wheel)
+    wheels.push(wheel)
+    const fender = new THREE.Mesh(
+      new THREE.TorusGeometry(0.27, 0.035, 8, 14, Math.PI * 0.75),
+      bodyMat,
+    )
+    fender.position.set(wx, 0.28, 0)
+    fender.rotation.z = Math.PI * 0.12
+    fender.scale.z = 1.6
+    g.add(fender)
+  }
+  g.userData.wheels = wheels
+  // Swingarm + rear shocks.
+  for (const sz of [-1, 1]) {
+    tube([-0.58, 0.26, sz * 0.06], [-0.12, 0.34, sz * 0.07], 0.02, dark)
+    tube([-0.52, 0.3, sz * 0.09], [-0.38, 0.68, sz * 0.1], 0.024, chrome)
+  }
   if (riderName) {
-    const rider = buildPerson(0x2e9e4f, riderName, seed, false) // seated pose: primitive until Task 4
-    // Hips on the seat (y~0.78): group origin is the feet, so ~0, not +0.52
-    // (that floated the rider standing on the bike, per playtest screenshot).
-    rider.group.position.set(-0.14, 0.0, 0)
+    const rider = buildPerson(0x2e9e4f, riderName, seed, false) // seated pose: primitive rider
+    rider.group.position.set(-0.22, 0.02, 0)
     rider.group.rotation.y = Math.PI / 2
     rider.legs[0].rotation.x = -1.35
     rider.legs[1].rotation.x = -1.35
     rider.arms[0].rotation.x = -1.0
     rider.arms[1].rotation.x = -1.0
-    // Helmet.
     const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10),
       plainMaterial('helmet', 0xe63b1f))
     helmet.position.set(0, 0.03, -0.01)
     rider.head.add(helmet)
     g.add(rider.group)
+  } else {
+    // Parked lean on the side stand.
+    g.rotation.x = 0.07
+    tube([-0.05, 0.28, 0.1], [-0.18, 0.01, 0.3], 0.016, dark)
   }
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true
@@ -539,6 +615,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       if (t.x < -19) t.x = 19
       t.obj.position.x = t.x
       t.obj.position.y = Math.abs(Math.sin(elapsed * 22 + t.z)) * 0.012
+      for (const w of t.obj.userData.wheels as THREE.Group[]) w.rotation.z -= t.dir * t.speed * dt / 0.26
       ;(t.obj.userData.beam as THREE.PointLight).intensity = night * 9
     }
     for (const w of walkers) {
