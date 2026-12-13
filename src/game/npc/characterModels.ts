@@ -3,8 +3,8 @@
  * stripped to Idle+Walk and meshopt-compressed (~191 KB each in
  * public/models/). Ten Indonesian character configs are built from the two
  * base bodies by recoloring materials, scaling, and attaching procedural
- * accessories (peci, sarung, hijab, daster, school uniform, batik, ojek
- * jacket/helmet) to the Head/Hips bones.
+ * head accessories only (peci, cap, school cap, ojek helmet) on the Head
+ * bone. No procedural clothing overlays: model's own clothes, recolored.
  */
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -21,20 +21,20 @@ export interface CharacterConfig {
   hair: number
   shirt: number
   pants: number
-  accessory: 'peci-sarung' | 'hijab-daster' | 'ojek' | 'batik-peci' | 'school' | 'daster' | 'cap' | 'hijab'
+  accessory: 'peci' | 'ojek' | 'batik-peci' | 'school' | 'cap' | 'none'
   accent: number
 }
 
 export const CHARACTERS: CharacterConfig[] = [
-  { id: 'pak-hasan', female: false, height: 0.96, build: 1.05, skin: 0xa06a42, hair: 0x2a2a2a, shirt: 0xf2ead8, pants: 0x5a4a38, accessory: 'peci-sarung', accent: 0x2e7f5b },
-  { id: 'bu-siti', female: true, height: 0.94, build: 1.08, skin: 0xb57a4e, hair: 0x1c1c1c, shirt: 0xc95a7a, pants: 0x7a3a5e, accessory: 'hijab-daster', accent: 0xe8a0b8 },
+  { id: 'pak-hasan', female: false, height: 0.96, build: 1.05, skin: 0xa06a42, hair: 0x2a2a2a, shirt: 0xf2ead8, pants: 0x5a4a38, accessory: 'peci', accent: 0x2e7f5b },
+  { id: 'bu-siti', female: true, height: 0.94, build: 1.08, skin: 0xb57a4e, hair: 0x1c1c1c, shirt: 0xc95a7a, pants: 0x7a3a5e, accessory: 'none', accent: 0xe8a0b8 },
   { id: 'mas-arif', female: false, height: 1.0, build: 0.95, skin: 0xc98e64, hair: 0x141414, shirt: 0x2ea84f, pants: 0x2e3440, accessory: 'ojek', accent: 0xf5b921 },
-  { id: 'bu-yuli', female: true, height: 0.97, build: 0.95, skin: 0xd29c72, hair: 0x2a1c12, shirt: 0x3a7fc4, pants: 0x3a4a8a, accessory: 'hijab', accent: 0x2e4a8a },
+  { id: 'bu-yuli', female: true, height: 0.97, build: 0.95, skin: 0xd29c72, hair: 0x2a1c12, shirt: 0x3a7fc4, pants: 0x3a4a8a, accessory: 'cap', accent: 0x2e4a8a },
   { id: 'pak-rohim', female: false, height: 0.98, build: 1.12, skin: 0x8a5a3a, hair: 0x3a3a3a, shirt: 0x8a5a2e, pants: 0x4a3a2a, accessory: 'batik-peci', accent: 0xd9a441 },
   { id: 'dik-fajar', female: false, height: 0.82, build: 0.85, skin: 0xc98e64, hair: 0x141414, shirt: 0xf5f5f5, pants: 0xc93a2e, accessory: 'school', accent: 0xc93a2e },
-  { id: 'bu-ningsih', female: true, height: 0.92, build: 1.15, skin: 0xa06a42, hair: 0x4a4a4a, shirt: 0x2e8a6b, pants: 0x2e6b5e, accessory: 'daster', accent: 0xf7d34a },
-  { id: 'pak-toha', female: false, height: 0.94, build: 1.0, skin: 0xb57a4e, hair: 0x6b6b6b, shirt: 0x6b7a8a, pants: 0x3a3f4a, accessory: 'peci-sarung', accent: 0x8a2c26 },
-  { id: 'bu-sari', female: true, height: 0.99, build: 0.9, skin: 0xd29c72, hair: 0x1c1c1c, shirt: 0xe8a13a, pants: 0x6b4a8a, accessory: 'hijab-daster', accent: 0x7a4a8a },
+  { id: 'bu-ningsih', female: true, height: 0.92, build: 1.15, skin: 0xa06a42, hair: 0x4a4a4a, shirt: 0x2e8a6b, pants: 0x2e6b5e, accessory: 'none', accent: 0xf7d34a },
+  { id: 'pak-toha', female: false, height: 0.94, build: 1.0, skin: 0xb57a4e, hair: 0x6b6b6b, shirt: 0x6b7a8a, pants: 0x3a3f4a, accessory: 'peci', accent: 0x8a2c26 },
+  { id: 'bu-sari', female: true, height: 0.99, build: 0.9, skin: 0xd29c72, hair: 0x1c1c1c, shirt: 0xe8a13a, pants: 0x6b4a8a, accessory: 'none', accent: 0x7a4a8a },
   { id: 'mas-dedi', female: false, height: 1.03, build: 1.02, skin: 0x8a5a3a, hair: 0x141414, shirt: 0xd9482b, pants: 0x2e4a6b, accessory: 'cap', accent: 0x2e4a8a },
 ]
 
@@ -109,71 +109,24 @@ export interface RiggedPerson {
 function accessoryMesh(
   cfg: CharacterConfig,
   headSize: THREE.Vector3,
-  hipWidth: number,
-): { head?: THREE.Group; hips?: THREE.Group } {
+): { head?: THREE.Group } {
   // Dimensions derived from the measured head mesh bounds, not guesses.
   const headR = Math.max(headSize.x, headSize.z) / 2
   const headH = headSize.y
   const mat = (color: number) => new THREE.MeshLambertMaterial({ color })
   const head = new THREE.Group()
-  const hips = new THREE.Group()
   // Bones carry the armature's x100 scale; accessories are modelled in
   // metres, so counter-scale.
   head.scale.setScalar(0.01)
-  hips.scale.setScalar(0.01)
   const add = (parent: THREE.Group, mesh: THREE.Mesh, x: number, y: number, z: number) => {
     mesh.position.set(x, y, z)
     mesh.castShadow = true
     parent.add(mesh)
   }
   switch (cfg.accessory) {
-    case 'peci-sarung':
+    case 'peci':
     case 'batik-peci': {
       add(head, new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.9, headR * 0.98, headH * 0.42, 12), mat(0x1c1c22)), 0, headH * 0.42, 0)
-      const sarung = new THREE.Mesh(
-        new THREE.CylinderGeometry(hipWidth * 0.62, hipWidth * 0.72, 0.62, 12, 1, true),
-        new THREE.MeshLambertMaterial({
-          map: clothingTexture('sarung', '#2e5e4a', '#d9c98a'),
-          side: THREE.DoubleSide,
-        }),
-      )
-      add(hips, sarung, 0, -0.28, 0)
-      break
-    }
-    case 'hijab':
-    case 'hijab-daster': {
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(headR * 1.14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68),
-        mat(cfg.accent),
-      )
-      dome.scale.set(1, headH / (headR * 2) + 0.18, 1.04)
-      add(head, dome, 0, headH * 0.1, -headR * 0.08)
-      const drape = new THREE.Mesh(
-        new THREE.CylinderGeometry(headR * 1.18, headR * 1.75, 0.42, 12, 1, true, Math.PI * 0.72, Math.PI * 1.56),
-        new THREE.MeshLambertMaterial({ color: cfg.accent, side: THREE.DoubleSide }),
-      )
-      add(head, drape, 0, -headH * 0.42, -headR * 0.1)
-      if (cfg.accessory === 'hijab-daster') {
-        const skirt = new THREE.Mesh(
-          new THREE.CylinderGeometry(hipWidth * 0.6, hipWidth * 0.9, 0.72, 12, 1, true),
-          new THREE.MeshLambertMaterial({
-            map: clothingTexture('daster', '#7a3a5e', '#f2b8c6'),
-            side: THREE.DoubleSide,
-          }),
-        )
-        add(hips, skirt, 0, -0.34, 0)
-      }
-      break
-    }
-    case 'daster': {
-      const skirt = new THREE.Mesh(
-        new THREE.CylinderGeometry(hipWidth * 0.6, hipWidth * 0.9, 0.72, 12, 1, true),
-        new THREE.MeshLambertMaterial({
-          map: clothingTexture('daster', '#2e6b5e', '#f7d34a'),
-          side: THREE.DoubleSide,
-        }),
-      )
-      add(hips, skirt, 0, -0.34, 0)
       break
     }
     case 'ojek': {
@@ -197,10 +150,7 @@ function accessoryMesh(
       break
     }
   }
-  return {
-    head: head.children.length ? head : undefined,
-    hips: hips.children.length ? hips : undefined,
-  }
+  return { head: head.children.length ? head : undefined }
 }
 
 /** Build a rigged character, or null while models are still loading. */
@@ -248,7 +198,6 @@ export function buildRiggedPerson(cfg: CharacterConfig): RiggedPerson | null {
     }
   })
   const headBone = group.getObjectByName('Head')
-  const hipsBone = group.getObjectByName('Hips')
   // Measure the actual head/leg mesh bounds in bind pose and place
   // accessories from those values (bone-local), not guessed offsets.
   group.updateMatrixWorld(true)
@@ -262,12 +211,10 @@ export function buildRiggedPerson(cfg: CharacterConfig): RiggedPerson | null {
     return found
   }
   const headBounds = boundsOf('head')
-  const legBounds = boundsOf('legs')
   const headSize = headBounds
     ? headBounds.getSize(new THREE.Vector3())
     : new THREE.Vector3(0.24, 0.3, 0.24)
-  const hipWidth = legBounds ? legBounds.getSize(new THREE.Vector3()).x : 0.34
-  const acc = accessoryMesh(cfg, headSize, hipWidth)
+  const acc = accessoryMesh(cfg, headSize)
   if (acc.head && headBone) {
     if (headBounds) {
       const center = headBounds.getCenter(new THREE.Vector3())
@@ -275,14 +222,7 @@ export function buildRiggedPerson(cfg: CharacterConfig): RiggedPerson | null {
     }
     headBone.add(acc.head)
   }
-  if (acc.hips && hipsBone) {
-    if (legBounds) {
-      const top = legBounds.getCenter(new THREE.Vector3())
-      top.y = legBounds.max.y
-      acc.hips.position.copy(hipsBone.worldToLocal(top.clone()))
-    }
-    hipsBone.add(acc.hips)
-  }
+
 
   const mixer = new THREE.AnimationMixer(group)
   const idleClip = src.clips.find((c) => c.name.endsWith('|Idle'))
