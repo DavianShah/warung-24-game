@@ -13,8 +13,8 @@ const SPRINT_MULT = 1.6
 const MAX_PITCH = Math.PI / 2 - 0.05
 
 export class Player {
-  position = new THREE.Vector3(0, EYE_HEIGHT, 0.6)
-  yaw = 0
+  position = new THREE.Vector3(0, EYE_HEIGHT, 2.9)
+  yaw = Math.PI // behind the etalase, facing the customer/street
   pitch = 0
   private colliders: THREE.Box3[] = []
   private bobTime = 0
@@ -31,8 +31,13 @@ export class Player {
   restore(pose: { x: number; z: number; yaw: number; pitch: number }): void {
     // A save from an older layout (or a hand-edited one) must never spawn
     // the player inside a shelf or outside the shop bounds.
-    const x = Math.max(-11, Math.min(11, pose.x))
-    const z = Math.max(-4.2, Math.min(11, pose.z))
+    let x = Math.max(-11, Math.min(11, pose.x))
+    let z = Math.max(-4.2, Math.min(11, pose.z))
+    // Old-layout saves may sit inside the etalase row; reset to spawn.
+    if (z > 3.3 && z < 4.45 && x < 1.5) {
+      x = 0
+      z = 2.9
+    }
     this.position.set(x, EYE_HEIGHT, z)
     this.yaw = pose.yaw
     this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pose.pitch))
