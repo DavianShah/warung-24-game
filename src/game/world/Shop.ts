@@ -12,7 +12,6 @@ import { FIXTURES } from '../fixtures'
 import {
   bottleGeometry,
   boxMesh,
-  clipStrip,
   contactShadow,
   fillGrid,
   fluorescentTube,
@@ -217,7 +216,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   backWall.position.set(0, H / 2, -D / 2)
   group.add(backWall)
 
-  // Front wall with the shop opening: two side strips + lintel.
+  // Front wall: two side strips; opening top is open (parapet covers outside).
   const frontStripGeo = new THREE.PlaneGeometry(0.3, H)
   for (const sx of [-1, 1]) {
     const strip = new THREE.Mesh(frontStripGeo, wallMaterial())
@@ -225,12 +224,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     strip.rotation.y = Math.PI
     group.add(strip)
   }
-  const lintel = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.6, 1.0), wallMaterial())
-  lintel.position.set(0, H - 0.5, D / 2)
-  lintel.rotation.y = Math.PI
-  group.add(lintel)
-
-
   // Threshold strip.
   const threshold = boxMesh(0.8, 0.02, 0.3, plainMaterial('threshold', 0x6f6a62))
   at(threshold, 1.85, 0.02, D / 2 - 0.15) // under the access door
@@ -245,12 +238,12 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const extTrim = plainMaterial('ext-trim', 0x1e7a4f)
   for (const sx of [-1, 1]) {
     const side = boxMesh(0.14, H + 0.25, D + 0.2, extWall)
-    at(side, sx * (W / 2 + 0.07), (H + 0.25) / 2, 0)
+    at(side, sx * (W / 2 + 0.08), (H + 0.25) / 2, 0)
     side.castShadow = true
     side.receiveShadow = true
     group.add(side)
     const stripe = boxMesh(0.16, 0.5, D + 0.22, extTrim)
-    at(stripe, sx * (W / 2 + 0.07), 0.55, 0)
+    at(stripe, sx * (W / 2 + 0.09), 0.55, 0)
     group.add(stripe)
     // Facade pillars framing the opening.
     const pillar = boxMesh(0.34, H + 0.25, 0.34, extTrim)
@@ -259,7 +252,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     group.add(pillar)
   }
   const backExt = boxMesh(W + 0.28, H + 0.25, 0.14, extWall)
-  at(backExt, 0, (H + 0.25) / 2, -D / 2 - 0.07)
+  at(backExt, 0, (H + 0.25) / 2, -D / 2 - 0.08)
   group.add(backExt)
   // Parapet band + full-width sign board.
   const parapet = boxMesh(W + 0.5, 0.95, 0.3, extTrim)
@@ -416,16 +409,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
 
   // Woven mat in front of the counter.
   group.add(at(floorMat(1.3, 0.8), -0.45, 0, 2.9))
-
-  // Hanging shampoo / soap sachet strips on the right wall.
-  const soapStrip = clipStrip([0xe46fa0, 0x3f8fd6, 0xf5b942, 0x4f8f4a], 5)
-  at(soapStrip, W / 2 - 0.06, 1.75, 2.85)
-  soapStrip.rotation.y = -Math.PI / 2
-  group.add(soapStrip)
-  const coffeeStrip = clipStrip([0x6b3a1f, 0xd9482b, 0xe8c98a], 5)
-  at(coffeeStrip, -W / 2 + 0.06, 1.7, 1.3)
-  coffeeStrip.rotation.y = Math.PI / 2
-  group.add(coffeeStrip)
 
   // Small desk fan on the counter, facing the customer.
   const deskFan = new THREE.Group()
@@ -657,21 +640,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(bellPivot, -0.55, 2.0, D / 2 - 0.12)
   group.add(bellPivot)
 
-  // Sachet curtain framing the shop opening: the customer stands between
-  // these strips and the counter goods. Kept to the edges so the centre
-  // view (and the customer's face) stays clear.
-  const curtainColors = [
-    [0xb03ac9, 0xe63b1f, 0xf5b921],
-    [0x29a7e0, 0x1e7a4f, 0xe46fa0],
-    [0xf5b921, 0xb03ac9, 0x29a7e0],
-    [0xe63b1f, 0x6b3a1f, 0x1e7a4f],
-  ]
-  ;[-1.25, -0.92, 0.92, 1.25].forEach((x, i) => {
-    const strip = clipStrip(curtainColors[i], 5)
-    at(strip, x, 1.95, D / 2 - 0.18)
-    group.add(strip)
-  })
-
   // Plastic chairs outside, where customers wait / neighbours nongkrong.
   for (const [x, z, ry, color] of [
     [-1.95, D / 2 + 0.85, -0.4, 0xc93a2e],
@@ -796,11 +764,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     const beam = boxMesh(W, 0.14, 0.16, woodMaterial())
     at(beam, 0, H - 0.22, bz)
     group.add(beam)
-    for (const hx of [-1.5, -0.5, 0.5, 1.5]) {
-      const strip = clipStrip([0xe63b1f, 0xf5b921, 0x1e7a4f, 0x29a7e0], 4)
-      at(strip, hx, H - 0.32, bz)
-      group.add(strip)
-    }
   }
 
   // ----------------------------------------------------------------- lights
