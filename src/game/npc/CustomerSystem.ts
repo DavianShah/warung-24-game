@@ -362,6 +362,20 @@ export class CustomerSystem {
   setDelivered(a: CustomerActor, delivered: OrderLine[]): void {
     a.order.delivered = delivered
     if (a.order.phase === 'ORDERING') a.order.phase = 'SERVING'
+    this.notifyFront()
+  }
+
+  /**
+   * The player started collecting goods for the front customer, so the
+   * order moves from ORDERING to SERVING. Without this the checkout gate
+   * would reject a fully collected order forever.
+   */
+  markServing(): void {
+    const front = this.front
+    if (front && front.order.phase === 'ORDERING') {
+      front.order.phase = 'SERVING'
+      this.notifyFront()
+    }
   }
 }
 

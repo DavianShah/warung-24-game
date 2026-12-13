@@ -125,8 +125,12 @@ export class Game {
       this.audio.register()
       this.onSale?.(order.order[0]?.productId ?? '', 1, total, order.name)
     })
-    // Rebuild the 3D pile on the counter whenever the basket changes.
-    this.unsubscribeBasket = subscribeBasket(() => this.redrawTray())
+    // Rebuild the 3D pile on the counter whenever the basket changes, and
+    // note that the front customer is now being served.
+    this.unsubscribeBasket = subscribeBasket(() => {
+      this.customers.markServing()
+      this.redrawTray()
+    })
     this.audio = new AudioSystem()
 
     canvas.addEventListener('click', this.onCanvasClick)

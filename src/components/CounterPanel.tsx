@@ -48,11 +48,13 @@ export default function CounterPanel({ order, queueLength, onCheckout, onClose }
   const statusText =
     !order
       ? 'Tidak ada pelanggan'
-      : comparison.status === 'match'
-        ? 'Pesanan lengkap, siap dibayar'
-        : comparison.status === 'extra'
-          ? 'Ada barang berlebih'
-          : 'Masih kurang'
+      : order.phase === 'ARRIVING'
+        ? 'Pelanggan masih menuju kasir'
+        : comparison.status === 'match'
+          ? 'Pesanan lengkap, siap dibayar'
+          : comparison.status === 'extra'
+            ? 'Ada barang berlebih'
+            : 'Masih kurang'
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center p-3 sm:justify-end sm:p-4">
@@ -191,7 +193,7 @@ export default function CounterPanel({ order, queueLength, onCheckout, onClose }
                       : result.reason === 'extra'
                         ? 'Ada barang berlebih, kembalikan dulu.'
                         : result.reason === 'not-ready'
-                          ? 'Pelanggan belum siap dilayani.'
+                          ? 'Pelanggan belum siap dilayani (masih menuju kasir).'
                           : 'Transaksi gagal.'}
                 </div>
               )}
