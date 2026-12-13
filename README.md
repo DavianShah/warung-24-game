@@ -186,3 +186,9 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   brands/colors/logos/layouts only, big brand type readable from 2 m.
 - Category shapes: wide noodle pouch, tall oil refill pouch, small coffee
   sachet, pillow packets, bottles, box, sack, tray.
+
+### Bug fixes: characters + pouch
+- Character GLBs re-exported without palette merging (named materials
+  preserved), metalness 0 / roughness 1, per-material recolor.
+- Head/hip accessories placed from measured mesh bounds.
+- Pouch is a subdivided pillow box with crimped seals, not a sphere.

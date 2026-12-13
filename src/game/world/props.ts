@@ -15,11 +15,22 @@ const geo = {
   bottleCap: new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6),
   can: new THREE.CylinderGeometry(0.045, 0.045, 0.13, 8),
   egg: new THREE.SphereGeometry(0.025, 6, 4),
-  // Pillow pouch (noodle pack / oil refill / sachet): unit sphere squashed
-  // in depth, scaled per product at the instance level.
+  // Pillow pouch: subdivided unit box (depth 0.36) with a rectangular
+  // front, slightly bulging middle and flat crimped seals top/bottom.
+  // Box UVs keep the label upright on the front (+z) face.
   pouch: (() => {
-    const g = new THREE.SphereGeometry(0.5, 12, 9)
-    g.scale(1, 1, 0.36)
+    const g = new THREE.BoxGeometry(1, 1, 0.36, 6, 8, 2)
+    const pos = g.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i)
+      const y = pos.getY(i)
+      const z = pos.getZ(i)
+      const bulge = Math.max(0, 1 - (2 * x) ** 2) * Math.max(0, 1 - (2 * y) ** 2)
+      let nz = z + Math.sign(z) * bulge * 0.07
+      if (Math.abs(y) > 0.4) nz *= 0.22 // crimped seal
+      pos.setZ(i, nz)
+    }
+    g.computeVertexNormals()
     return g
   })(),
 }

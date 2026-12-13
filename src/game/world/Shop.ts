@@ -112,14 +112,16 @@ function makeSlots(
       ? new THREE.Vector3(0.34, 0.3, 0.18)
       : product.kind === 'tray'
         ? new THREE.Vector3(0.32, 0.09, 0.22)
-        : product.kind === 'box'
-          ? new THREE.Vector3(0.15, 0.21, 0.17)
+        : product.id === 'sabun'
+          ? new THREE.Vector3(0.13, 0.18, 0.14) // thin flat soap sachet
+          : product.kind === 'box'
+            ? new THREE.Vector3(0.15, 0.21, 0.4)
           : product.id === 'mie-instan'
             ? new THREE.Vector3(0.18, 0.15, 0.14) // wide noodle pouch
             : product.id === 'minyak-goreng'
               ? new THREE.Vector3(0.15, 0.28, 0.16) // tall oil refill pouch
               : product.id === 'kopi-sachet'
-                ? new THREE.Vector3(0.11, 0.16, 0.09) // small coffee sachet
+                ? new THREE.Vector3(0.11, 0.16, 0.14) // thin flat coffee sachet
                 : new THREE.Vector3(0.16, 0.24, 0.12)
   mesh.frustumCulled = false
   parent.add(mesh)
