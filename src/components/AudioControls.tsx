@@ -36,13 +36,13 @@ export default function AudioControls({ audio }: Props) {
   if (!audio) return null
 
   return (
-    <div className="pointer-events-auto absolute bottom-3 right-3 z-10 flex items-center gap-2 rounded-md border border-white/10 bg-black/55 px-2 py-1.5">
+    <div className="chalkboard pointer-events-auto absolute right-3 top-[4.25rem] z-10 flex items-center gap-2 rounded-md px-2 py-1.5">
       <button
         onClick={() => {
           audio.setMuted(!audio.muted)
           setMuted(audio.muted)
         }}
-        className="text-sm text-neutral-300 hover:text-white"
+        className="text-sm hover:opacity-80"
         aria-label={muted ? 'Nyalakan suara' : 'Matikan suara'}
         title="M"
       >

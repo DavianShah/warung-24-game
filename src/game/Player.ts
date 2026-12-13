@@ -29,9 +29,13 @@ export class Player {
   }
 
   restore(pose: { x: number; z: number; yaw: number; pitch: number }): void {
-    this.position.set(pose.x, EYE_HEIGHT, pose.z)
+    // A save from an older layout (or a hand-edited one) must never spawn
+    // the player inside a shelf or outside the shop bounds.
+    const x = Math.max(-2.2, Math.min(2.2, pose.x))
+    const z = Math.max(-4.2, Math.min(4.2, pose.z))
+    this.position.set(x, EYE_HEIGHT, z)
     this.yaw = pose.yaw
-    this.pitch = pose.pitch
+    this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pose.pitch))
   }
 
   getPose(): { x: number; z: number; yaw: number; pitch: number } {

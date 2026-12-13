@@ -2,11 +2,17 @@
 
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-warung-bg: #0b0f0c;
-  --color-warung-panel: #17130f;
-  --color-warung-amber: #f5b942;
-  --color-warung-red: #b5423a;
-  --color-warung-green: #2f6b4f;
+  /* WARUNG 24 identity (art bible): Warung Green signage, cream receipt
+     paper, cardboard tags, chalkboard. Environment stays muted so the
+     saturated fictional packaging does the shouting. */
+  --color-warung-bg: #1b2340;
+  --color-warung-panel: #f7efd8;
+  --color-warung-amber: #f5b921;
+  --color-warung-red: #c93a2e;
+  --color-warung-green: #1e7a4f;
+  --color-warung-ink: #26221c;
+  --color-warung-card: #c9a86a;
+  --color-warung-chalk: #14352a;
 }
 
 html,
@@ -34,4 +40,36 @@ canvas {
 @keyframes warung-pulse {
   0%, 100% { opacity: 0.55; }
   50% { opacity: 1; }
+}
+
+/* Receipt-paper panel: cream, ruled lines, perforated bottom edge. */
+.bon-panel {
+  background:
+    repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(38, 34, 28, 0.045) 28px),
+    #f7efd8;
+  color: #26221c;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.bon-edge {
+  height: 8px;
+  background:
+    linear-gradient(-45deg, transparent 6px, #f7efd8 0) 0 0 / 12px 12px repeat-x,
+    linear-gradient(45deg, transparent 6px, #f7efd8 0) 6px 0 / 12px 12px repeat-x;
+  filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.25));
+}
+
+/* Cardboard tag (interaction prompt / sticky notes). */
+.cardboard-tag {
+  background: linear-gradient(160deg, #d8ba82, #c9a86a);
+  color: #3a2c14;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
+  transform: rotate(-1deg);
+}
+
+/* Chalkboard readout (cash / audio). */
+.chalkboard {
+  background: #14352a;
+  color: #f2f7e8;
+  border: 2px solid #7a5330;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
 }

@@ -2,9 +2,9 @@ interface Props {
   active: boolean
 }
 
-/** Center dot + tick marks; amber when something interactable is targeted. */
+/** Center dot + tick marks; Warung Green when something interactable is targeted. */
 export default function Crosshair({ active }: Props) {
-  const color = active ? '#f5b942' : 'rgba(241,236,227,0.75)'
+  const color = active ? '#2ecc71' : 'rgba(247,239,216,0.85)'
   return (
     <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
       <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">

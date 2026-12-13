@@ -92,27 +92,27 @@ export default function TouchControls({ onMove, onLook, onInteract }: Props) {
       {/* Joystick */}
       <div
         ref={stickRef}
-        className="pointer-events-auto absolute bottom-6 left-6 h-32 w-32 touch-none rounded-full border border-white/20 bg-black/30"
+        className="pointer-events-auto absolute bottom-6 left-6 h-32 w-32 touch-none rounded-full border-2 border-[#f7efd8]/40 bg-[#14352a]/45"
         onPointerDown={handleStickStart}
         onPointerMove={handleStickMove}
         onPointerUp={handleStickEnd}
         onPointerCancel={handleStickEnd}
       >
         <div
-          className="absolute left-1/2 top-1/2 h-12 w-12 rounded-full border border-white/30 bg-white/25"
+          className="absolute left-1/2 top-1/2 h-12 w-12 rounded-full border-2 border-[#f7efd8]/60 bg-[#f7efd8]/35"
           style={{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }}
         />
       </div>
 
       {/* Interact button: square, a key you press, not a pill */}
       <button
-        className="pointer-events-auto absolute bottom-8 right-6 h-16 w-16 touch-none rounded-md border border-warung-amber/60 bg-warung-amber/15 text-sm font-bold text-warung-amber active:bg-warung-amber/35"
+        className="pointer-events-auto absolute bottom-8 right-6 h-16 w-20 touch-none rounded-md border-2 border-[#f7efd8]/70 bg-warung-green text-sm font-black text-[#f7efd8] shadow-lg active:brightness-125"
         onPointerDown={(e) => {
           e.stopPropagation()
           onInteract()
         }}
       >
-        E
+        AMBIL
       </button>
     </div>
   )

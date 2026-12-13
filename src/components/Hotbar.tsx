@@ -13,13 +13,13 @@ export default function Hotbar() {
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">
-      <div className="flex gap-1.5 rounded-lg border border-white/15 bg-black/45 p-1.5 backdrop-blur-sm">
+      <div className="bon-panel flex gap-1.5 rounded-md p-1.5">
         {slots.map((slot, i) => {
           const product = slot ? PRODUCT_MAP[slot.productId] : null
           return (
             <div
               key={i}
-              className="relative flex h-12 w-12 items-center justify-center rounded-md border border-white/20 bg-white/5"
+              className="relative flex h-12 w-12 items-center justify-center rounded-md border-2 border-[#26221c]/25 bg-white/50"
               aria-label={product ? `${product.name} ×${slot?.qty}` : `Slot ${i + 1} kosong`}
             >
               {product && slot ? (
@@ -36,12 +36,12 @@ export default function Hotbar() {
                   <span className="absolute bottom-0.5 right-1 font-mono text-[11px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]">
                     {slot.qty}
                   </span>
-                  <span className="absolute inset-x-1 top-0.5 truncate text-center text-[7px] font-semibold uppercase tracking-wide text-white/70">
+                  <span className="absolute inset-x-1 top-0.5 truncate text-center text-[7px] font-black uppercase tracking-wide text-[#26221c]/80">
                     {product.brand.split(' ')[0]}
                   </span>
                 </>
               ) : (
-                <span className="font-mono text-[10px] text-white/25">{i + 1}</span>
+                <span className="font-mono text-[10px] font-bold text-[#26221c]/30">{i + 1}</span>
               )}
             </div>
           )
@@ -49,7 +49,7 @@ export default function Hotbar() {
       </div>
       {/* Stack cap hint, only while the hands are full. */}
       {slots.some((s) => s && s.qty >= SLOT_STACK) && (
-        <div className="absolute -top-5 text-[10px] text-amber-300/80">slot penuh ({SLOT_STACK}/slot)</div>
+        <div className="cardboard-tag absolute -top-6 rounded-sm px-1.5 py-0.5 text-[10px] font-bold">slot penuh ({SLOT_STACK}/slot)</div>
       )}
     </div>
   )

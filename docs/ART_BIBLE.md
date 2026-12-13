@@ -82,15 +82,15 @@ Architecture / shop interior:
 - [ ] Door curtain (kain) to the back room
 
 Products (fictional brands):
-- [ ] Instant noodle packets (Mie Instan "SUKA MIE")
-- [ ] Bottled water ("AIR SEGAR")
-- [ ] Sachet coffee ("KOPI PAGI")
-- [ ] Biscuits ("BISKUIT LEMBUT")
+- [ ] Instant noodle packets (Mie Instan "DODONMI")
+- [ ] Bottled water ("GAQWAT")
+- [ ] Sachet coffee ("KOPI NGEBUT")
+- [ ] Biscuits ("BISKUIT RAME")
 - [ ] Cooking oil pouches ("MINYAK GORENG")
 - [ ] Soap ("SABUN WANGI")
 - [ ] Eggs in a tray
 - [ ] Rice sacks
-- [ ] Detergent ("SABUN CUCI")
+- [ ] Detergent ("CUCIWANGI")
 - [ ] Snacks / chips ("KERIPIK")
 
 Madura flavor: checkered sarong fabrics, teak-ish wood, a small Quran on a
@@ -103,9 +103,11 @@ sans-serif, white on red/blue. UI uses a clean system/monospace-adjacent font.
 
 ## 9. UI style
 
-Modern, compact, dark translucent panels with warm accent color, rounded but
-not bubbly. Crosshair is a small dot + tick marks. Interaction prompt is short
-("E  Rak Mie 1").
+Kertas bon identity: receipt-paper panels/order ticket (cream #f7efd8,
+monospace, red-pen ticks), cardboard interaction tag, chalkboard cash
+readout, Warung Green (#1e7a4f) sign-board headers. Crosshair is a small
+dot + tick marks, green when targeted. Interaction prompt is short
+("E  Rak Makanan"). Max three HUD elements during normal play.
 
 ## 10. Do not
 

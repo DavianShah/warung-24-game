@@ -278,10 +278,16 @@ export function takeFromShelf(productId: string, n: number): number {
   return taken
 }
 
-/** Put n units of a product back onto a shelf with room (respects capacity). */
-export function putOnShelf(productId: string, n: number): void {
+/**
+ * Put n units of a product back onto a shelf with room (respects capacity).
+ * Returns how many actually fit. Callers must keep any remainder: units
+ * that do not fit used to vanish silently when the shelf had been refilled
+ * while the player was carrying them.
+ */
+export function putOnShelf(productId: string, n: number): number {
   let remaining = Math.max(0, Math.floor(n))
-  if (remaining === 0) return
+  if (remaining === 0) return 0
+  const wanted = remaining
   update((draft) => {
     for (const f of FIXTURES) {
       if (remaining === 0) break
@@ -294,4 +300,5 @@ export function putOnShelf(productId: string, n: number): void {
       remaining -= put
     }
   })
+  return wanted - remaining
 }
