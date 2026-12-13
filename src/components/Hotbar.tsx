@@ -13,13 +13,13 @@ export default function Hotbar() {
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">
-      <div className="bon-panel flex gap-1.5 rounded-md p-1.5">
+      <div className="basket-red flex gap-1.5 rounded-lg p-1.5">
         {slots.map((slot, i) => {
           const product = slot ? PRODUCT_MAP[slot.productId] : null
           return (
             <div
               key={i}
-              className="relative flex h-12 w-12 items-center justify-center rounded-md border-2 border-[#26221c]/25 bg-white/50"
+              className="relative flex h-12 w-12 items-center justify-center rounded-md border-2 border-white/35 bg-[#f7efd8]"
               aria-label={product ? `${product.name} ×${slot?.qty}` : `Slot ${i + 1} kosong`}
             >
               {product && slot ? (

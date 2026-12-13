@@ -80,6 +80,18 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   their segment, sachet curtain frames the opening, plastic chairs outside,
   cat asleep on the rice sacks, NPC headwear by archetype (hijab/peci/cap),
   night-blue fog with fluorescent-green interior light.
-- Verified: `npm run typecheck` and `npm run build` pass (JS 788.05 kB /
-  217.42 kB gzip, CSS 25.57 kB / 5.74 kB gzip). FPS and on-device mobile
-  behaviour: not verified — needs a real browser/device.
+- Verified: `npm run typecheck` and `npm run build` pass. FPS and on-device
+  mobile behaviour: not verified — needs a real browser/device.
+
+### UI v2 — reference-photo redesign
+- Packaging redrawn with Indonesian pack grammar (bold colour field, huge
+  outlined brand, food/mascot medallion, variant pill, PROMO starburst,
+  fake small print + barcode) — all brands/mascots/layouts fictional, no
+  real logo or trade dress copied.
+- Shop density from reference photos: green painted cubby shelves, renceng
+  snack bunches hanging from the ceiling, printed carton wall (GAQWAT
+  48 CUP, DODONMI 40 BUNGKUS…), rice bins with handwritten price signs,
+  cigarette-pack grid in the etalase.
+- UI: spanduk start screen with hanging sachet strips and brand chips,
+  yellow price-tag prompt/cash, red plastic-basket hotbar, packet icons in
+  panels. Build: JS 798.47 kB / 220.58 kB gzip, CSS 28.25 kB / 6.23 kB gzip.

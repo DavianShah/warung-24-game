@@ -74,8 +74,15 @@ export default function InventoryPanel({ fixtureId, onClose }: Props) {
               return (
                 <li key={pid} className="rounded-lg border border-[#26221c]/20 bg-white/45 px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-[13px] font-medium text-[#26221c]">
+                    <div
+                      className="flex h-10 w-8 shrink-0 items-center justify-center rounded-[2px] border border-black/30 text-[8px] font-black italic leading-none text-white shadow"
+                      style={{ backgroundColor: product.color, transform: 'skewX(-4deg)' }}
+                      aria-hidden="true"
+                    >
+                      {product.brand.split(' ')[0].slice(0, 4)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[13px] font-black italic text-[#26221c]">
                         {product.name}
                       </div>
                       <div className="truncate text-[11px] text-[#26221c]/55">

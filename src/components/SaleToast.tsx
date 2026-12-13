@@ -45,9 +45,9 @@ export function CashHud() {
   useEffect(() => subscribe(() => force((n) => n + 1)), [])
   const cash = getState().cash
   return (
-    <div className="chalkboard pointer-events-none absolute right-3 top-3 z-10 rounded-md px-2.5 py-1.5">
-      <div className="text-[9px] font-bold uppercase tracking-widest text-[#f2f7e8]/60">Kas</div>
-      <div className="font-mono text-sm font-black text-[#f2f7e8]">{formatRupiah(cash)}</div>
+    <div className="price-tag pointer-events-none absolute right-3 top-3 z-10 rounded-sm px-2.5 py-1">
+      <div className="text-[9px] font-black uppercase tracking-widest text-[#c21807]">Kas</div>
+      <div className="font-mono text-base font-black">{formatRupiah(cash)}</div>
     </div>
   )
 }

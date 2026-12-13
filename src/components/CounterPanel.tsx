@@ -117,8 +117,13 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
                       key={line.productId}
                       className="flex items-center justify-between rounded border border-[#26221c]/15 bg-white/45 px-2 py-1.5 text-[12px]"
                     >
-                      <span className="min-w-0 truncate text-[#26221c]/85">
-                        {p?.brand ?? line.productId}
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span
+                          className="h-3.5 w-3 shrink-0 rounded-[1px] border border-black/30"
+                          style={{ backgroundColor: p?.color ?? '#999' }}
+                          aria-hidden="true"
+                        />
+                        <span className="truncate font-black italic">{p?.brand ?? line.productId}</span>
                       </span>
                       <span className="ml-2 shrink-0 font-mono">
                         <span className={ok ? 'text-warung-green' : have > 0 ? 'text-[#9a6a00]' : 'text-[#26221c]/65'}>

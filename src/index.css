@@ -73,3 +73,40 @@ canvas {
   border: 2px solid #7a5330;
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
 }
+
+/* --- Indonesian warung UI v2: spanduk, price tags, stickers --- */
+.spanduk {
+  background:
+    linear-gradient(180deg, #1e7a4f 0 62%, #f5b921 62% 78%, #c93a2e 78% 100%);
+}
+.spanduk-stripes {
+  background: repeating-linear-gradient(
+    -45deg, #c93a2e 0 14px, #f5b921 14px 28px, #1e7a4f 28px 42px, #29a7e0 42px 56px
+  );
+}
+.price-tag {
+  background: #ffe23a;
+  color: #26221c;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  transform: rotate(-2deg);
+}
+.sticker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 2px dashed rgba(255,255,255,0.85);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  transform: rotate(8deg);
+}
+.sachet-strip {
+  background: repeating-linear-gradient(
+    180deg, #e63b1f 0 16px, #f7efd8 16px 18px, #f5b921 18px 34px,
+    #f7efd8 34px 36px, #1e7a4f 36px 52px, #f7efd8 52px 54px, #29a7e0 54px 70px
+  );
+}
+.basket-red {
+  background: linear-gradient(180deg, #d84a3a, #b52e22);
+  border: 2px solid rgba(255,255,255,0.35);
+  box-shadow: 0 10px 22px rgba(0,0,0,0.45);
+}

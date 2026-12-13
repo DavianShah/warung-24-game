@@ -23,7 +23,7 @@ export default function OrderTicket({ order, queueLength }: Props) {
 
   return (
     <div className="pointer-events-none absolute left-3 top-3 z-10 w-44 -rotate-1">
-      <div className="bon-panel rounded-t-sm px-3 pb-2 pt-2 font-mono">
+      <div className="bon-panel overflow-hidden rounded-t-sm font-mono"><div className="spanduk-stripes h-1.5" /><div className="px-3 pb-2 pt-1.5">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate text-[12px] font-black">{order.name}</span>
           {queueLength > 1 && (
@@ -60,6 +60,7 @@ export default function OrderTicket({ order, queueLength }: Props) {
             className={`h-full ${patienceRatio > 0.5 ? 'bg-warung-green' : patienceRatio > 0.25 ? 'bg-warung-amber' : 'bg-warung-red'}`}
             style={{ width: `${patienceRatio * 100}%` }}
           />
+        </div>
         </div>
       </div>
       <div className="bon-edge" />
