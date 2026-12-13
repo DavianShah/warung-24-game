@@ -8,7 +8,8 @@ import { Input } from './input'
 import { Player } from './Player'
 import { InteractionSystem, type HitInteractable } from './InteractionSystem'
 import { buildShop } from './world/Shop'
-import { getState, update } from './state'
+import { getState, subscribe, update } from './state'
+import type { ShelfStock } from './state'
 import { DitherPass } from './DitherPass'
 import { saveNow } from './state'
 
@@ -51,6 +52,10 @@ export class Game {
   private statsTimer = 0
   private dither: DitherPass
   private animations: { object: THREE.Object3D; speed: number }[] = []
+  private syncStock: (stock: Record<string, ShelfStock>) => void
+  private bell: { mesh: THREE.Object3D; rest: number }
+  private bellSwing = 0
+  private unsubscribe: () => void
   resizeHandler = (): void => this.resize()
 
   constructor(options: GameOptions) {
@@ -66,13 +71,13 @@ export class Game {
     })
     this.renderer.setPixelRatio(1)
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
-    this.renderer.setClearColor(0x0b0f0c)
+    this.renderer.setClearColor(0x1a1512)
 
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.05, 40)
     this.camera.rotation.order = 'YXZ'
 
-    this.scene.background = new THREE.Color(0x0b0f0c)
-    this.scene.fog = new THREE.Fog(0x0b0f0c, 14, 26)
+    this.scene.background = new THREE.Color(0x1a1512)
+    this.scene.fog = new THREE.Fog(0x1a1512, 16, 30)
 
     this.dither = new DitherPass(1, 1)
 
@@ -80,6 +85,12 @@ export class Game {
     const shop = buildShop(state.fixtures)
     this.scene.add(shop.group)
     this.animations = shop.animations
+    this.syncStock = shop.syncStock
+    this.bell = shop.bell
+    // Any state change (restock, sale) redraws the physical products.
+    this.unsubscribe = subscribe(() => {
+      this.syncStock(getState().fixtures)
+    })
 
     this.input = new Input(canvas)
     this.player = new Player(shop.colliders)
@@ -126,6 +137,11 @@ export class Game {
   applyTouchLook(dx: number, dy: number): void {
     this.input.look.x -= dx * 0.005
     this.input.look.y -= dy * 0.005
+  }
+
+  /** Ring the door bell (a customer entered). */
+  ringBell(): void {
+    this.bellSwing = 1
   }
 
   setJoystick(x: number, y: number): void {
@@ -192,6 +208,13 @@ export class Game {
     this.player.applyToCamera(this.camera)
     // Cheap world animations (the ceiling fan): rotation only, no allocations.
     for (const anim of this.animations) anim.object.rotation.y += anim.speed * dt
+    // Door bell: a damped swing after a customer enters.
+    if (this.bellSwing > 0) {
+      this.bellSwing = Math.max(0, this.bellSwing - dt * 1.6)
+      this.bell.mesh.rotation.z = Math.sin(this.bellSwing * 22) * 0.5 * this.bellSwing
+    } else {
+      this.bell.mesh.rotation.z = 0
+    }
     this.dither.render(this.renderer, this.scene, this.camera)
 
     // Crosshair target.
@@ -224,6 +247,7 @@ export class Game {
     saveNow()
     this.input.exitPointerLock()
     this.input.dispose()
+    this.unsubscribe()
     this.renderer.domElement.removeEventListener('click', this.onCanvasClick)
     document.removeEventListener('pointerlockchange', this.onLockChange)
     document.removeEventListener('visibilitychange', this.onVisibility)

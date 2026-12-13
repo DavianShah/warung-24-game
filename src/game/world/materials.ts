@@ -70,7 +70,7 @@ export function woodMaterial(): THREE.MeshLambertMaterial {
 
 /** Painted plywood of the checkout counter, a different tone than the shelf wood. */
 export function counterMaterial(): THREE.MeshLambertMaterial {
-  return get('counter', () => new THREE.MeshLambertMaterial({ color: 0x6f8a76 }))
+  return get('counter', () => new THREE.MeshLambertMaterial({ color: 0x8a5a34 }))
 }
 
 export function counterTopMaterial(): THREE.MeshLambertMaterial {
@@ -152,7 +152,7 @@ export function fridgeBodyMaterial(): THREE.MeshLambertMaterial {
 }
 
 export function fluorescentMaterial(): THREE.MeshBasicMaterial {
-  return get('fluorescent', () => new THREE.MeshBasicMaterial({ color: 0xf4ffe8 }))
+  return get('fluorescent', () => new THREE.MeshBasicMaterial({ color: 0xfff6e6 }))
 }
 
 export function fridgeGlowMaterial(): THREE.MeshBasicMaterial {

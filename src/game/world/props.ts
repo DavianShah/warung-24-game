@@ -17,6 +17,15 @@ const geo = {
   egg: new THREE.SphereGeometry(0.025, 6, 4),
 }
 
+/** Shared unit geometries for persistent product slots. */
+export function packetGeometry(): THREE.BufferGeometry {
+  return geo.box
+}
+
+export function bottleGeometry(): THREE.BufferGeometry {
+  return geo.bottle
+}
+
 export function boxMesh(
   w: number,
   h: number,
@@ -106,6 +115,64 @@ export function bottleRow(
   return mesh
 }
 
+/** Bottles filling a width, wrapping into rows behind each other. */
+export function bottleCluster(
+  product: Product,
+  count: number,
+  maxCols = 8,
+  spacing = 0.085,
+): THREE.InstancedMesh {
+  const total = Math.max(0, count)
+  const cols = Math.max(1, Math.min(total, maxCols))
+  const mesh = new THREE.InstancedMesh(geo.bottle, productMaterial(product), Math.max(total, 1))
+  mesh.count = total
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const s = new THREE.Vector3(1, 1, 1)
+  const p = new THREE.Vector3()
+  for (let i = 0; i < total; i++) {
+    const col = i % cols
+    const row = Math.floor(i / cols)
+    const inRow = Math.min(cols, total - row * cols)
+    p.set((col - (inRow - 1) / 2) * spacing, 0.12, row * 0.07)
+    m.compose(p, q, s)
+    mesh.setMatrixAt(i, m)
+  }
+  mesh.instanceMatrix.needsUpdate = true
+  return mesh
+}
+
+/**
+ * Fill the first `count` instances of a persistent InstancedMesh using a
+ * grid layout (columns across, rows backwards). The mesh keeps its full
+ * capacity forever, so syncing stock never allocates a new mesh.
+ */
+export function fillGrid(
+  mesh: THREE.InstancedMesh,
+  count: number,
+  cols: number,
+  spacingX: number,
+  spacingZ: number,
+  y: number,
+  scale: THREE.Vector3,
+): void {
+  const total = Math.max(0, Math.min(count, mesh.instanceMatrix.count))
+  mesh.count = total
+  const m = new THREE.Matrix4()
+  const q = new THREE.Quaternion()
+  const p = new THREE.Vector3()
+  const c = Math.max(1, cols)
+  for (let i = 0; i < total; i++) {
+    const col = i % c
+    const row = Math.floor(i / c)
+    const inRow = Math.min(c, total - row * c)
+    p.set((col - (inRow - 1) / 2) * spacingX, y, row * spacingZ)
+    m.compose(p, q, scale)
+    mesh.setMatrixAt(i, m)
+  }
+  mesh.instanceMatrix.needsUpdate = true
+}
+
 /** Bottle caps for the fridge door rows (cheap detail). */
 export function bottleCapRow(count: number, spacing = 0.085, y = 0.255): THREE.InstancedMesh {
   const mat = new THREE.MeshLambertMaterial({ color: 0xd9e6ef })
@@ -186,9 +253,120 @@ export function fluorescentTube(length: number): THREE.Group {
   const group = new THREE.Group()
   const housing = boxMesh(length, 0.06, 0.16, new THREE.MeshLambertMaterial({ color: 0xdedbd2 }))
   group.add(housing)
-  const tube = boxMesh(length - 0.08, 0.03, 0.1, new THREE.MeshBasicMaterial({ color: 0xf4ffe8 }))
+  const tube = boxMesh(length - 0.08, 0.03, 0.1, new THREE.MeshBasicMaterial({ color: 0xfff6e6 }))
   at(tube, 0, -0.04, 0)
   group.add(tube)
+  return group
+}
+
+/** Blue 19 L gallon water jug on a small stand (galon isi ulang). */
+export function gallonWater(hasWater = true): THREE.Group {
+  const group = new THREE.Group()
+  const bodyMat = hasWater
+    ? new THREE.MeshLambertMaterial({ color: 0x9fd0e8, transparent: true, opacity: 0.85 })
+    : new THREE.MeshLambertMaterial({ color: 0xcfe4ee, transparent: true, opacity: 0.55 })
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.34, 10), bodyMat)
+  at(body, 0, 0.17, 0)
+  group.add(body)
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 0.1, 8), bodyMat)
+  at(neck, 0, 0.39, 0)
+  group.add(neck)
+  const cap = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.052, 0.052, 0.05, 8),
+    new THREE.MeshLambertMaterial({ color: 0x2f6fd4 }),
+  )
+  at(cap, 0, 0.46, 0)
+  group.add(cap)
+  return group
+}
+
+/** LPG 3 kg cylinder: squat body, collar, valve. */
+export function lpgCylinder(color = 0x4f8f4a): THREE.Group {
+  const group = new THREE.Group()
+  const mat = new THREE.MeshLambertMaterial({ color })
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.32, 10), mat)
+  at(body, 0, 0.16, 0)
+  group.add(body)
+  const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.13, 0.06, 10), mat)
+  at(shoulder, 0, 0.35, 0)
+  group.add(shoulder)
+  const collar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.075, 0.075, 0.06, 8, 1, true),
+    new THREE.MeshLambertMaterial({ color: 0x8a8f92, side: THREE.DoubleSide }),
+  )
+  at(collar, 0, 0.4, 0)
+  group.add(collar)
+  const valve = boxMesh(0.04, 0.05, 0.04, new THREE.MeshLambertMaterial({ color: 0xb0b4b6 }))
+  at(valve, 0, 0.42, 0)
+  group.add(valve)
+  return group
+}
+
+/** Stack of noodle cartons, the way warungs display instant noodles. */
+export function noodleCartons(count: number): THREE.Group {
+  const group = new THREE.Group()
+  const mat = new THREE.MeshLambertMaterial({ color: 0xd94a2b })
+  const perRow = 4
+  for (let i = 0; i < count; i++) {
+    const row = Math.floor(i / perRow)
+    const col = i % perRow
+    const c = boxMesh(0.24, 0.16, 0.16, mat)
+    at(c, (col - (perRow - 1) / 2) * 0.26, 0.08 + row * 0.165, 0)
+    group.add(c)
+  }
+  return group
+}
+
+/** Shallow slotted plastic basket used for eggs / snacks. */
+export function plasticBasket(color = 0xd44a3a): THREE.Group {
+  const group = new THREE.Group()
+  const mat = new THREE.MeshLambertMaterial({ color })
+  const base = boxMesh(0.34, 0.02, 0.26, mat)
+  at(base, 0, 0.01, 0)
+  group.add(base)
+  for (const [w, h, d, x, z] of [
+    [0.34, 0.1, 0.02, 0, -0.12],
+    [0.34, 0.1, 0.02, 0, 0.12],
+    [0.02, 0.1, 0.24, -0.16, 0],
+    [0.02, 0.1, 0.24, 0.16, 0],
+  ] as const) {
+    const side = boxMesh(w, h, d, mat)
+    at(side, x, 0.06, z)
+    group.add(side)
+  }
+  // Slat texture impression: a few dark gaps on the long sides.
+  for (let i = 0; i < 5; i++) {
+    const gap = boxMesh(0.03, 0.05, 0.022, new THREE.MeshLambertMaterial({ color: 0x1a1a1a }))
+    at(gap, -0.12 + i * 0.06, 0.06, 0.121)
+    group.add(gap)
+  }
+  return group
+}
+
+/** Woven floor mat (tikar) in front of the counter. */
+export function floorMat(w = 1.2, d = 0.7, mat?: THREE.Material): THREE.Mesh {
+  const material =
+    mat ??
+    new THREE.MeshLambertMaterial({ color: 0xc8a05a })
+  const mesh = new THREE.Mesh(geo.plane, material)
+  mesh.rotation.x = -Math.PI / 2
+  mesh.scale.set(w, d, 1)
+  mesh.position.y = 0.008
+  return mesh
+}
+
+/** A hanging cluster of sachets on a rotating clip strip (gantungan sachet). */
+export function clipStrip(colors: number[], count = 5): THREE.Group {
+  const group = new THREE.Group()
+  const rod = boxMesh(0.01, 0.45, 0.01, new THREE.MeshBasicMaterial({ color: 0x555555 }))
+  at(rod, 0, 0.22, 0)
+  group.add(rod)
+  for (let i = 0; i < count; i++) {
+    const mat = new THREE.MeshLambertMaterial({ color: colors[i % colors.length] })
+    const sachet = boxMesh(0.09, 0.14, 0.02, mat)
+    at(sachet, 0, 0.4 - i * 0.1, 0)
+    group.add(sachet)
+  }
   return group
 }
 

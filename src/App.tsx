@@ -62,7 +62,7 @@ export default function App() {
       {/* Soft vignette; the dither/colour banding happens in the WebGL pass. */}
       <div
         className="pointer-events-none absolute inset-0"
-        style={{ boxShadow: 'inset 0 0 140px 40px rgba(0,0,0,0.6)' }}
+        style={{ boxShadow: 'inset 0 0 90px 18px rgba(0,0,0,0.32)' }}
       />
 
       {started && <Crosshair active={target !== null} />}

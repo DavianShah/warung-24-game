@@ -10,14 +10,21 @@ import * as THREE from 'three'
 import { PRODUCT_MAP } from '../products'
 import { FIXTURES } from '../fixtures'
 import {
-  bottleRow,
+  bottleGeometry,
   boxMesh,
+  clipStrip,
   contactShadow,
   eggTray,
+  fillGrid,
   fluorescentTube,
+  floorMat,
+  gallonWater,
   hangingStrip,
   at,
-  packetRow,
+  lpgCylinder,
+  noodleCartons,
+  packetGeometry,
+  plasticBasket,
   poster,
   riceSack,
   shelfUnit,
@@ -64,11 +71,50 @@ export interface ShopResult {
   lights: THREE.Light[]
   /** Objects animated by the game loop (e.g. the ceiling fan). */
   animations: { object: THREE.Object3D; speed: number }[]
+  /** Redraw the physical products on every fixture from the current stock. */
+  syncStock: (stock: Record<string, ShelfStock>) => void
+  /** Door bell objects the game can ring when someone enters. */
+  bell: { mesh: THREE.Object3D; rest: number }
 }
 
 const W = 5
 const D = 9
 const H = 3
+
+/**
+ * One product's physical presence on a fixture: an InstancedMesh with the
+ * fixture's full capacity pre-allocated, so syncing stock only rewrites
+ * instance matrices (never allocates geometry or materials).
+ */
+export interface ProductSlots {
+  mesh: THREE.InstancedMesh
+  sync: (count: number) => void
+}
+
+function makeSlots(
+  parent: THREE.Object3D,
+  productId: string,
+  capacity: number,
+  cols: number,
+  spacingX: number,
+  spacingZ: number,
+  y: number,
+  kind: 'packet' | 'bottle',
+): ProductSlots {
+  const product = PRODUCT_MAP[productId]
+  const isBottle = kind === 'bottle'
+  const geometry = isBottle ? bottleGeometry() : packetGeometry()
+  const mesh = new THREE.InstancedMesh(geometry, productMaterial(product), Math.max(capacity, 1))
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  const scale = isBottle ? new THREE.Vector3(1, 1, 1) : new THREE.Vector3(0.11, 0.2, 0.035)
+  mesh.frustumCulled = false
+  parent.add(mesh)
+  const sync = (count: number): void => {
+    fillGrid(mesh, Math.min(count, capacity), cols, spacingX, spacingZ, y, scale)
+  }
+  sync(0)
+  return { mesh, sync }
+}
 
 function markInteractable(obj: THREE.Object3D, data: InteractableData): void {
   obj.userData.interactable = data
@@ -107,6 +153,15 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const pendingColliders: THREE.Object3D[] = []
   const lights: THREE.Light[] = []
   const animations: { object: THREE.Object3D; speed: number }[] = []
+  // Physical product slots, keyed by fixture -> product. Redrawn by syncStock.
+  const slots = new Map<string, ProductSlots>()
+  const syncStock = (next: Record<string, ShelfStock>): void => {
+    for (const [key, slot] of slots) {
+      const [fixtureId, productId] = key.split('::')
+      const count = next[fixtureId]?.[productId] ?? 0
+      slot.sync(count)
+    }
+  }
 
   // ---------------------------------------------------------------- shell
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, D), floorMaterial())
@@ -220,6 +275,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     1.9,
     4,
     stock[shelfFixtures[0].id],
+    slots,
   )
   at(foodShelf, -W / 2 + 0.42, 0, -0.6)
   foodShelf.rotation.y = Math.PI / 2
@@ -237,6 +293,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     1.8,
     4,
     stock[shelfFixtures[1].id],
+    slots,
   )
   at(sembakoShelf, W / 2 - 0.42, 0, -1.7)
   sembakoShelf.rotation.y = -Math.PI / 2
@@ -255,8 +312,73 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     group.add(sack)
   }
 
+  // ------------------------------------------------- everyday warung stock
+  // Gallon water stacked by the fridge (galon isi ulang).
+  for (let i = 0; i < 3; i++) {
+    const galon = gallonWater(i < 2)
+    at(galon, W / 2 - 0.28, 0, 0.55 - i * 0.34)
+    group.add(galon)
+  }
+
+  // LPG 3 kg cylinders by the back wall, green and one bright orange.
+  const lpgColors = [0x4f8f4a, 0x4f8f4a, 0xd97a2b]
+  for (let i = 0; i < 3; i++) {
+    const tank = lpgCylinder(lpgColors[i])
+    at(tank, -W / 2 + 0.3 + i * 0.3, 0, -D / 2 + 0.5)
+    group.add(tank)
+  }
+
+  // Stacked noodle cartons next to the food shelf.
+  const noodleStack = noodleCartons(6)
+  at(noodleStack, -W / 2 + 0.33, 0, -2.4)
+  noodleStack.rotation.y = Math.PI / 2
+  group.add(noodleStack)
+
+  // Plastic baskets stacked by the entrance (for shoppers).
+  for (let i = 0; i < 3; i++) {
+    const basket = plasticBasket(i === 1 ? 0x3a7fc4 : 0xd44a3a)
+    at(basket, 1.75, 0.03 + i * 0.13, D / 2 - 0.55)
+    basket.rotation.y = 0.15
+    group.add(basket)
+  }
+
+  // Woven mat in front of the counter.
+  group.add(at(floorMat(1.3, 0.8), -1.3, 0, 2.35))
+
+  // Hanging shampoo / soap sachet strips on the right wall.
+  const soapStrip = clipStrip([0xe46fa0, 0x3f8fd6, 0xf5b942, 0x4f8f4a], 5)
+  at(soapStrip, W / 2 - 0.06, 1.75, 2.85)
+  soapStrip.rotation.y = -Math.PI / 2
+  group.add(soapStrip)
+  const coffeeStrip = clipStrip([0x6b3a1f, 0xd9482b, 0xe8c98a], 5)
+  at(coffeeStrip, -W / 2 + 0.06, 1.7, 1.3)
+  coffeeStrip.rotation.y = Math.PI / 2
+  group.add(coffeeStrip)
+
+  // Small desk fan on the counter, facing the customer.
+  const deskFan = new THREE.Group()
+  const fanBase = boxMesh(0.12, 0.03, 0.1, plainMaterial('deskfan-base', 0xd9d4c8))
+  at(fanBase, 0, 0.015, 0)
+  deskFan.add(fanBase)
+  const fanHead = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.1, 0.1, 0.04, 10),
+    plainMaterial('deskfan-head', 0xcfc9bb),
+  )
+  fanHead.rotation.x = Math.PI / 2
+  at(fanHead, 0, 0.16, 0.02)
+  deskFan.add(fanHead)
+  at(deskFan, -2.05, 0.95, 2.85)
+  deskFan.rotation.y = -0.4
+  group.add(deskFan)
+
+  // Wall calendar near the counter (common gift from a distributor).
+  const cal2 = poster(0.42, 0.6, new THREE.MeshLambertMaterial({ map: calendarTexture() }))
+  at(cal2, -W / 2 + 0.02, 1.9, 3.3)
+  cal2.rotation.y = Math.PI / 2
+  group.add(cal2)
+
   // -------------------------------------------------------------- fridge
-  const fridge = buildFridge(stock['kulkas']?.['air-mineral'] ?? 0)
+  const fridge = buildFridge(stock['kulkas']?.['air-mineral'] ?? 0, slots)
   at(fridge, W / 2 - 0.42, 0, 1.7)
   fridge.rotation.y = -Math.PI / 2
   group.add(fridge)
@@ -266,7 +388,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   group.add(at(contactShadow(0.9, 1.3), W / 2 - 0.45, 0, 1.7))
 
   // ----------------------------------------------------- display counter
-  const etalase = buildDisplayCounter(shelfFixtures[2].id, stock[shelfFixtures[2].id] ?? {})
+  const etalase = buildDisplayCounter(shelfFixtures[2].id, stock[shelfFixtures[2].id] ?? {}, slots)
   at(etalase, 0.7, 0, 2.2)
   group.add(etalase)
   markInteractable(etalase, { id: shelfFixtures[2].id, kind: 'shelf', label: shelfFixtures[2].label })
@@ -447,8 +569,22 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(flipCal, -2.0, 0.95, 2.7)
   group.add(flipCal)
 
+  // Door bell hung over the entrance (rings when a customer comes in).
+  const bellPivot = new THREE.Group()
+  const bellArm = boxMesh(0.02, 0.1, 0.02, darkMetalMaterial())
+  at(bellArm, 0, -0.05, 0)
+  bellPivot.add(bellArm)
+  const bellBody = new THREE.Mesh(
+    new THREE.ConeGeometry(0.045, 0.08, 8),
+    plainMaterial('bell', 0xc9a227),
+  )
+  at(bellBody, 0, -0.14, 0)
+  bellPivot.add(bellBody)
+  at(bellPivot, -0.55, 2.0, D / 2 - 0.12)
+  group.add(bellPivot)
+
   // ----------------------------------------------------------------- lights
-  const hemi = new THREE.HemisphereLight(0xf4ffe8, 0x5a5040, 1.15)
+  const hemi = new THREE.HemisphereLight(0xfff2e0, 0x6b5a44, 1.45)
   group.add(hemi)
   lights.push(hemi)
 
@@ -457,7 +593,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     const tube = fluorescentTube(1.3)
     at(tube, 0, H - 0.08, tubePositions[i])
     group.add(tube)
-    const light = new THREE.PointLight(0xe8ffe0, i === 0 ? 9 : 6, 9, 1.6)
+    const light = new THREE.PointLight(0xfff3e0, i === 0 ? 10 : 7, 10, 1.5)
     at(light, 0, H - 0.25, tubePositions[i])
     group.add(light)
     lights.push(light)
@@ -494,7 +630,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     if (obj.userData.hitbox) interactables.push(obj)
   })
 
-  return { group, interactables, colliders, lights, animations }
+  return { group, interactables, colliders, lights, animations, syncStock, bell: { mesh: bellPivot, rest: 0 } }
 }
 
 /** A metal shelf stocked with product rows according to saved counts. */
@@ -505,6 +641,7 @@ function buildStockedShelf(
   height: number,
   levels: number,
   stock: ShelfStock | undefined,
+  slots: Map<string, ProductSlots>,
 ): THREE.Group {
   const group = new THREE.Group()
   const unit = shelfUnit(width, height, depth, levels, darkMetalMaterial(), metalMaterial())
@@ -512,44 +649,36 @@ function buildStockedShelf(
 
   const fixture = FIXTURES.find((f) => f.id === fixtureId)
   const products = fixture?.products ?? []
+  const capacity = fixture?.capacity ?? 12
 
-  productRowsOnLevels(group, width, depth, height, levels, products, stock)
+  const perLevel = Math.ceil(products.length / levels)
+  products.forEach((pid, index) => {
+    const product = PRODUCT_MAP[pid]
+    if (!product) return
+    const level = Math.floor(index / perLevel)
+    const slotInLevel = index % perLevel
+    const y = 0.14 + (level * (height - 0.2)) / (levels - 1)
+    const cols = perLevel === 1 ? 0 : (-width / 2 + 0.32) + (slotInLevel * (width - 0.64)) / (perLevel - 1)
+    const slot = makeSlots(
+      group,
+      pid,
+      capacity,
+      product.kind === 'bottle' ? 6 : 8,
+      product.kind === 'bottle' ? 0.085 : 0.12,
+      product.kind === 'bottle' ? 0.07 : 0.05,
+      y,
+      product.kind === 'bottle' ? 'bottle' : 'packet',
+    )
+    // The slot mesh sits at the shelf position; fillGrid lays instances around it.
+    at(slot.mesh, cols, 0, depth / 2 - 0.12)
+    slot.sync(stock?.[pid] ?? 0)
+    slots.set(`${fixtureId}::${pid}`, slot)
+  })
 
   return group
 }
 
-function productRowsOnLevels(
-  group: THREE.Group,
-  width: number,
-  depth: number,
-  height: number,
-  levels: number,
-  productIds: string[],
-  stock: ShelfStock | undefined,
-): void {
-  const perLevel = Math.ceil(productIds.length / levels)
-  let index = 0
-  for (let level = 0; level < levels; level++) {
-    const y = 0.12 + (level * (height - 0.2)) / (levels - 1) + 0.013
-    for (let slot = 0; slot < perLevel && index < productIds.length; slot++, index++) {
-      const pid = productIds[index]
-      const product = PRODUCT_MAP[pid]
-      if (!product) continue
-      const count = stock?.[pid] ?? 0
-      if (count <= 0) continue
-      const isBottle = product.kind === 'bottle'
-      const maxPerRow = isBottle ? 8 : 6
-      const row = isBottle
-        ? bottleRow(product, count, maxPerRow)
-        : packetRow(product, count, maxPerRow)
-      const x = perLevel === 1 ? 0 : (-width / 2 + 0.35) + (slot * (width - 0.7)) / (perLevel - 1)
-      at(row, x, y, depth / 2 - 0.12)
-      group.add(row)
-    }
-  }
-}
-
-function buildFridge(bottles: number): THREE.Group {
+function buildFridge(bottles: number, slots: Map<string, ProductSlots>): THREE.Group {
   const group = new THREE.Group()
   const w = 0.72
   const h = 1.95
@@ -577,17 +706,18 @@ function buildFridge(bottles: number): THREE.Group {
   at(handle, w / 2 - 0.08, h / 2, d / 2 + 0.05)
   group.add(handle)
 
-  // Bottles inside, arranged in rows on two shelves.
+  // Bottles: three shelf levels, each a persistent slot.
   const water = PRODUCT_MAP['air-mineral']
-  const rows = [0.5, 0.95, 1.4]
-  let remaining = Math.min(bottles, 24)
-  for (const y of rows) {
-    const rowCount = Math.min(remaining, 8)
-    if (rowCount <= 0) break
-    const row = bottleRow(water, rowCount, 8, 0.075)
-    at(row, 0, y, d / 2 - 0.12)
-    group.add(row)
-    remaining -= rowCount
+  if (water) {
+    const rows = [0.5, 0.95, 1.4]
+    rows.forEach((y, i) => {
+      const slot = makeSlots(group, 'air-mineral', 8, 6, 0.085, 0.07, y, 'bottle')
+      at(slot.mesh, 0, 0, d / 2 - 0.14)
+      // Split the total across the three shelves so a full fridge looks full.
+      const share = i === 0 ? Math.min(bottles, 8) : i === 1 ? Math.min(Math.max(bottles - 8, 0), 8) : Math.min(Math.max(bottles - 16, 0), 8)
+      slot.sync(share)
+      slots.set(`kulkas::air-mineral::${i}`, slot)
+    })
   }
 
   // Shelves inside.
@@ -600,7 +730,7 @@ function buildFridge(bottles: number): THREE.Group {
   return group
 }
 
-function buildDisplayCounter(fixtureId: string, stock: ShelfStock): THREE.Group {
+function buildDisplayCounter(fixtureId: string, stock: ShelfStock, slots: Map<string, ProductSlots>): THREE.Group {
   const group = new THREE.Group()
   const w = 1.6
   const d = 0.8
@@ -621,16 +751,17 @@ function buildDisplayCounter(fixtureId: string, stock: ShelfStock): THREE.Group 
   at(glassTop, 0, 1.17, 0)
   group.add(glassTop)
 
-  // Products inside the glass case.
-  let slot = 0
-  for (const pid of FIXTURES.find((f) => f.id === fixtureId)?.products ?? []) {
+  // Products inside the glass case, one persistent slot per product.
+  const fixture = FIXTURES.find((f) => f.id === fixtureId)
+  let slotIndex = 0
+  for (const pid of fixture?.products ?? []) {
     const product = PRODUCT_MAP[pid]
-    const count = stock[pid] ?? 0
-    if (!product || count <= 0) continue
-    const row = packetRow(product, Math.min(count, 4), 4, 0.1)
-    at(row, -0.5 + slot * 0.5, 0.8, 0)
-    group.add(row)
-    slot++
+    if (!product) continue
+    const slot = makeSlots(group, pid, 8, 4, 0.1, 0.05, 0.8, product.kind === 'bottle' ? 'bottle' : 'packet')
+    at(slot.mesh, -0.5 + slotIndex * 0.5, 0, 0)
+    slot.sync(stock[pid] ?? 0)
+    slots.set(`${fixtureId}::${pid}`, slot)
+    slotIndex++
   }
 
   return group

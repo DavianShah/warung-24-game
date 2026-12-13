@@ -57,22 +57,22 @@ function noise(ctx: CanvasRenderingContext2D, size: number, seed: number, amount
   }
 }
 
-/** Small beige/grey floor tiles with grout lines. */
+/** Small warm beige floor tiles with grout lines. */
 export function floorTileTexture(): THREE.CanvasTexture {
   return cached('floor', () => {
     const size = 128
     const [canvas, ctx] = makeCanvas(size)
-    ctx.fillStyle = '#8f887c'
+    ctx.fillStyle = '#a89a86'
     ctx.fillRect(0, 0, size, size)
     const tile = 32
     for (let y = 0; y < size; y += tile) {
       for (let x = 0; x < size; x += tile) {
-        const shade = 130 + Math.floor(rng(x * 31 + y * 17)() * 25)
-        ctx.fillStyle = `rgb(${shade},${shade - 6},${shade - 16})`
+        const shade = 168 + Math.floor(rng(x * 31 + y * 17)() * 22)
+        ctx.fillStyle = `rgb(${shade},${shade - 10},${shade - 24})`
         ctx.fillRect(x + 1, y + 1, tile - 2, tile - 2)
       }
     }
-    ctx.strokeStyle = '#5f5a52'
+    ctx.strokeStyle = '#7a6f60'
     for (let i = 0; i <= size; i += tile) {
       ctx.beginPath()
       ctx.moveTo(i, 0)
@@ -81,31 +81,31 @@ export function floorTileTexture(): THREE.CanvasTexture {
       ctx.lineTo(size, i)
       ctx.stroke()
     }
-    noise(ctx, size, 7, 0.22)
+    noise(ctx, size, 7, 0.18)
     return canvas
   })
 }
 
-/** Faded mint wall paint with stains near the bottom. */
+/** Warm cream wall paint with stains near the bottom. */
 export function wallTexture(): THREE.CanvasTexture {
   return cached('wall', () => {
     const size = 128
     const [canvas, ctx] = makeCanvas(size)
-    ctx.fillStyle = '#b3c3ad'
+    ctx.fillStyle = '#e8dcc4'
     ctx.fillRect(0, 0, size, size)
     const rand = rng(99)
     for (let i = 0; i < 40; i++) {
       const x = rand() * size
       const y = rand() * size
       const r = 4 + rand() * 14
-      ctx.fillStyle = `rgba(120,110,80,${0.04 + rand() * 0.05})`
+      ctx.fillStyle = `rgba(140,115,80,${0.04 + rand() * 0.05})`
       ctx.beginPath()
       ctx.arc(x, y, r, 0, Math.PI * 2)
       ctx.fill()
     }
-    ctx.fillStyle = 'rgba(90,80,60,0.18)'
+    ctx.fillStyle = 'rgba(120,95,65,0.14)'
     ctx.fillRect(0, size - 18, size, 18)
-    noise(ctx, size, 3, 0.18)
+    noise(ctx, size, 3, 0.13)
     return canvas
   })
 }
@@ -327,11 +327,11 @@ export function asphaltTexture(): THREE.CanvasTexture {
   return cached('asphalt', () => {
     const size = 128
     const [canvas, ctx] = makeCanvas(size)
-    ctx.fillStyle = '#191b1c'
+    ctx.fillStyle = '#2a2c2d'
     ctx.fillRect(0, 0, size, size)
     const rand = rng(23)
     for (let i = 0; i < 900; i++) {
-      const v = Math.floor(30 + rand() * 45)
+      const v = Math.floor(48 + rand() * 50)
       ctx.fillStyle = `rgb(${v},${v},${v - 2})`
       ctx.fillRect(rand() * size, rand() * size, 1, 1)
     }

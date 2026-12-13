@@ -38,11 +38,11 @@ const FRAGMENT = /* glsl */ `
 
     // Soft vignette, stronger at the edges of a narrow shop.
     vec2 p = vUv - 0.5;
-    float vig = smoothstep(0.85, 0.3, length(p) * 1.25);
-    col *= mix(0.78, 1.0, vig);
+    float vig = smoothstep(0.95, 0.35, length(p) * 1.2);
+    col *= mix(0.92, 1.0, vig);
 
     // Slight warm lift in the shadows so the dark street stays brown, not blue.
-    col += vec3(0.012, 0.008, 0.004) * (1.0 - col);
+    col += vec3(0.02, 0.014, 0.008) * (1.0 - col);
 
     gl_FragColor = vec4(col, 1.0);
   }
