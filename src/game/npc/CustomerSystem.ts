@@ -136,16 +136,17 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), skin)
   head.scale.set(0.92, 1.08, 0.98)
   headGroup.add(head)
+  // Face painted on a spherical patch hugging the head, not a flat plane:
+  // the plane read as a mask from any angle but dead-on. The texture draws
+  // the nose, so no cone nose. Headwear bottoms (peci/caps y>=0.07, hijab
+  // opening) sit above the eye line of this patch.
   const face = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.17, 0.19),
+    new THREE.SphereGeometry(0.1162, 16, 12, Math.PI / 2 - 0.8, 1.6, Math.PI / 2 - 0.85, 1.7),
     new THREE.MeshLambertMaterial({ map: faceTexture(skinTone, faceVariant), transparent: true, alphaTest: 0.4 }),
   )
-  face.position.set(0, -0.005, 0.114)
+  face.position.set(0, 0, 0)
+  face.scale.set(0.92, 1.08, 0.98)
   headGroup.add(face)
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.04, 6), skin)
-  nose.rotation.x = Math.PI / 2.4
-  nose.position.set(0, -0.02, 0.12)
-  headGroup.add(nose)
   group.add(headGroup)
 
   const dark = new THREE.MeshLambertMaterial({ color: 0x1c1712 })
