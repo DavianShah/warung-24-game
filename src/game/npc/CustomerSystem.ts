@@ -22,6 +22,8 @@ export interface CustomerActor {
   arms: THREE.Object3D[]
   torso: THREE.Object3D
   head: THREE.Object3D
+  /** Daster skirt / sarung pivot that sways with the walk cycle. */
+  garment: THREE.Object3D | null
   target: THREE.Vector3
   walkTime: number
   idleTime: number
@@ -84,7 +86,9 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
   arms: THREE.Object3D[]
   torso: THREE.Object3D
   head: THREE.Object3D
+  garment: THREE.Object3D | null
 } {
+  let garment: THREE.Object3D | null = null
   const group = new THREE.Group()
   const kind = name.startsWith('Bu') ? 'ibu' : name.startsWith('Pak') ? 'bapak' : name.startsWith('Dik') ? 'dik' : 'mas'
   const skinTone = SKIN_TONES[Math.abs(seed + name.length) % SKIN_TONES.length]
@@ -159,9 +163,13 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
     drape.position.set(0, -0.2, -0.015)
     headGroup.add(drape)
     // Long daster skirt to the ankles.
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.72, 10), torsoMat)
-    skirt.position.y = 0.46
-    group.add(skirt)
+    const skirtPivot = new THREE.Group()
+    skirtPivot.position.y = 0.84
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.245, 0.7, 10), torsoMat)
+    skirt.position.y = -0.35
+    skirtPivot.add(skirt)
+    group.add(skirtPivot)
+    garment = skirtPivot
     // Tote / plastic shopping bag in one hand.
     const bag = new THREE.Mesh(
       new THREE.BoxGeometry(0.2, 0.26, 0.08),
@@ -175,12 +183,16 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
     headGroup.add(peci)
     // Sarung plaid wrapped over the legs.
     const [base, accent] = SARUNG_COLORS[Math.abs(seed) % SARUNG_COLORS.length]
+    const sarungPivot = new THREE.Group()
+    sarungPivot.position.y = 0.84
     const sarung = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.19, 0.165, 0.62, 10),
+      new THREE.CylinderGeometry(0.19, 0.17, 0.6, 10),
       new THREE.MeshLambertMaterial({ map: clothingTexture('sarung', base, accent) }),
     )
-    sarung.position.y = 0.52
-    group.add(sarung)
+    sarung.position.y = -0.3
+    sarungPivot.add(sarung)
+    group.add(sarungPivot)
+    garment = sarungPivot
   } else if (kind === 'dik') {
     // School cap + red tie stripe.
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.06, 12),
@@ -259,7 +271,7 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
   group.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true
   })
-  return { group, legs, arms, torso, head: headGroup }
+  return { group, legs, arms, torso, head: headGroup, garment }
 }
 
 export class CustomerSystem {
@@ -364,6 +376,7 @@ export class CustomerSystem {
       arms: person.arms,
       torso: person.torso,
       head: person.head,
+      garment: person.garment,
       target: this.slotPosition(slot),
       walkTime: 0,
       idleTime: this.rand() * 10,
@@ -489,19 +502,30 @@ export class CustomerSystem {
       if (moving) {
         a.walkTime += dt * 8
         const swing = Math.sin(a.walkTime) * 0.5
-        a.legs[0].rotation.x = swing
-        a.legs[1].rotation.x = -swing
+        // Under a daster/sarung the legs take shorter steps and the cloth
+        // itself swings with them, so feet never poke out of a frozen skirt.
+        const legSwing = a.garment ? swing * 0.55 : swing
+        a.legs[0].rotation.x = legSwing
+        a.legs[1].rotation.x = -legSwing
         a.arms[0].rotation.x = -swing * 0.7
         a.arms[1].rotation.x = swing * 0.7
+        if (a.garment) {
+          a.garment.rotation.x = swing * 0.32
+          a.garment.rotation.z = Math.cos(a.walkTime) * 0.05
+        }
       } else {
         a.walkTime = 0
         a.idleTime += dt
         // Breathe: tiny torso bob and head turn, so they never look frozen.
-        a.torso.position.y = 1.05 + Math.sin(a.idleTime * 1.8) * 0.008
+        a.torso.position.y = 1.08 + Math.sin(a.idleTime * 1.8) * 0.008
         a.head.rotation.y = Math.sin(a.idleTime * 0.5) * 0.25
         a.arms[0].rotation.x = Math.sin(a.idleTime * 1.8) * 0.04
         a.arms[1].rotation.x = -Math.sin(a.idleTime * 1.8) * 0.04
         for (const l of a.legs) l.rotation.x *= 0.8
+        if (a.garment) {
+          a.garment.rotation.x *= 0.8
+          a.garment.rotation.z *= 0.8
+        }
       }
     }
   }

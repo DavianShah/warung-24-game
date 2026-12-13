@@ -376,11 +376,11 @@ export function priceSignTexture(text: string): THREE.CanvasTexture {
   })
 }
 
-/** Warung sign: red plate, chunky white lettering. */
+/** Warung sign board: wide canvas matching the parapet plane aspect. */
 export function signTexture(): THREE.CanvasTexture {
   return cached('sign', () => {
-    const w = 128
-    const h = 64
+    const w = 512
+    const h = 96
     const canvas = document.createElement('canvas')
     canvas.width = w
     canvas.height = h
@@ -388,18 +388,45 @@ export function signTexture(): THREE.CanvasTexture {
     ctx.fillStyle = '#1e7a4f'
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = '#f5b921'
-    ctx.fillRect(0, h - 14, w, 14)
+    ctx.fillRect(0, h - 22, w, 22)
     ctx.strokeStyle = '#f7efd8'
-    ctx.lineWidth = 3
-    ctx.strokeRect(4, 4, w - 8, h - 8)
-    ctx.fillStyle = '#fff4dc'
+    ctx.lineWidth = 4
+    ctx.strokeRect(5, 5, w - 10, h - 10)
     ctx.textAlign = 'center'
-    ctx.font = '900 30px Arial, sans-serif'
-    ctx.fillText('WARUNG 24', w / 2, 38)
+    ctx.fillStyle = '#fff4dc'
+    ctx.font = '900 52px Arial, sans-serif'
+    ctx.fillText('WARUNG 24', w / 2, 56)
     ctx.fillStyle = '#26221c'
-    ctx.font = '900 10px Arial, sans-serif'
-    ctx.fillText('BUKA 24 JAM - MURAH - LENGKAP', w / 2, h - 4)
-    noise(ctx, w, 21, 0.12)
+    ctx.font = '900 16px Arial, sans-serif'
+    ctx.fillText('BUKA 24 JAM - MURAH - LENGKAP', w / 2, h - 6)
+    noise(ctx, w, 21, 0.05)
+    return canvas
+  })
+}
+
+/** Wide banner (spanduk) with text fitted to the canvas, never clipped. */
+export function bannerTexture(text: string, bg = '#f7f2e4', fg = '#26221c'): THREE.CanvasTexture {
+  return cached(`banner:${text}:${bg}`, () => {
+    const w = 512
+    const h = 72
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#c93a2e'
+    ctx.fillRect(0, 0, w, 7)
+    ctx.fillRect(0, h - 7, w, 7)
+    ctx.fillStyle = fg
+    ctx.textAlign = 'center'
+    let size = 40
+    ctx.font = `900 ${size}px Arial, sans-serif`
+    while (ctx.measureText(text).width > w - 36 && size > 12) {
+      size -= 2
+      ctx.font = `900 ${size}px Arial, sans-serif`
+    }
+    ctx.fillText(text, w / 2, h / 2 + size * 0.36)
     return canvas
   })
 }
