@@ -109,6 +109,7 @@ export interface RiggedPerson {
 function accessoryMesh(
   cfg: CharacterConfig,
   headSize: THREE.Vector3,
+  seated = false,
 ): { head?: THREE.Group } {
   // Dimensions derived from the measured head mesh bounds, not guesses.
   const headR = Math.max(headSize.x, headSize.z) / 2
@@ -123,7 +124,7 @@ function accessoryMesh(
     mesh.castShadow = true
     parent.add(mesh)
   }
-  switch (cfg.accessory) {
+  switch (seated ? 'ojek' : cfg.accessory) { // riders always wear a helmet
     case 'peci':
     case 'batik-peci': {
       add(head, new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.9, headR * 0.98, headH * 0.42, 12), mat(0x1c1c22)), 0, headH * 0.42, 0)
@@ -214,7 +215,7 @@ export function buildRiggedPerson(cfg: CharacterConfig, seated = false): RiggedP
   const headSize = headBounds
     ? headBounds.getSize(new THREE.Vector3())
     : new THREE.Vector3(0.24, 0.3, 0.24)
-  const acc = accessoryMesh(cfg, headSize)
+  const acc = accessoryMesh(cfg, headSize, seated)
   if (acc.head && headBone) {
     if (headBounds) {
       const center = headBounds.getCenter(new THREE.Vector3())
@@ -224,6 +225,34 @@ export function buildRiggedPerson(cfg: CharacterConfig, seated = false): RiggedP
   }
 
 
+  if (seated) {
+    // No sitting clip in the CC0 pack (checked: Idle/Walk/Run/... only),
+    // so pose the rig once from the motorcycle anchors (Environment.ts
+    // MOTOR_ANCHORS: seat (-0.28,0.86), footrests (0.24,0.34,+-0.16),
+    // grips (0.41,1.04,+-0.25), bike forward +x, rider local forward +z).
+    // Thighs forward, knees bent so feet land on the footrests, torso
+    // leaning in, arms reaching the grips. No mixer runs while riding,
+    // so nothing can override the pose.
+    const pose = (name: string, x: number, z = 0): void => {
+      const bone = group.getObjectByName(name)
+      if (bone) {
+        bone.rotation.x += x
+        bone.rotation.z += z
+      }
+    }
+    pose('UpperLeg.L', -1.3, 0.14)
+    pose('UpperLeg.R', -1.3, -0.14)
+    pose('LowerLeg.L', 1.15)
+    pose('LowerLeg.R', 1.15)
+    pose('Foot.L', -0.1)
+    pose('Foot.R', -0.1)
+    pose('Chest', 0.22)
+    pose('UpperArm.L', -1.05, 0.18)
+    pose('UpperArm.R', -1.05, -0.18)
+    pose('LowerArm.L', -0.25)
+    pose('LowerArm.R', -0.25)
+    return { group, update: () => {} }
+  }
   const mixer = new THREE.AnimationMixer(group)
   const idleClip = src.clips.find((c) => c.name.endsWith('|Idle'))
   const walkClip = src.clips.find((c) => c.name.endsWith('|Walk'))
@@ -246,27 +275,6 @@ export function buildRiggedPerson(cfg: CharacterConfig, seated = false): RiggedP
       }
       if (walk) walk.timeScale = 1.15
       mixer.update(dt)
-      if (seated) {
-        // No seated clip in the pack: pose the bones after the mixer so
-        // the rider sits on the bike, thighs forward, knees bent down to
-        // the floorboard, arms reaching the handlebars.
-        const pose = (name: string, x: number, z = 0): void => {
-          const bone = group.getObjectByName(name)
-          if (bone) {
-            bone.rotation.x += x
-            bone.rotation.z += z
-          }
-        }
-        pose('UpperLeg.L', -1.3, 0.14)
-        pose('UpperLeg.R', -1.3, -0.14)
-        pose('LowerLeg.L', 1.15)
-        pose('LowerLeg.R', 1.15)
-        pose('UpperArm.L', -0.85, 0.1)
-        pose('UpperArm.R', -0.85, -0.1)
-        pose('LowerArm.L', -0.3)
-        pose('LowerArm.R', -0.3)
-        pose('Chest', 0.1)
-      }
     },
   }
 }

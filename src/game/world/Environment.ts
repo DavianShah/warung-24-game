@@ -125,6 +125,15 @@ function tree(x: number, z: number, s = 1): THREE.Group {
  * exhaust. Original generic design, no brand logos or model replica.
  * Forward is +x; wheels exposed in userData for traffic spin.
  */
+/** Anchor points on the bike (local, forward +x) the rider pose aligns to. */
+export const MOTOR_ANCHORS = {
+  seat: new THREE.Vector3(-0.28, 0.86, 0),
+  footrestL: new THREE.Vector3(0.24, 0.34, 0.16),
+  footrestR: new THREE.Vector3(0.24, 0.34, -0.16),
+  gripL: new THREE.Vector3(0.41, 1.04, 0.25),
+  gripR: new THREE.Vector3(0.41, 1.04, -0.25),
+}
+
 function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
   const g = new THREE.Group()
   const bodyMat = plainMaterial(`motor-${color}`, color)
@@ -237,7 +246,8 @@ function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
   }
   if (riderName) {
     const rider = buildPerson(0x2e9e4f, riderName, seed, true) // rigged, seated bone pose
-    rider.group.position.set(-0.22, -0.16, 0)
+    // Hips (~0.95 above the rider origin) land on the seat anchor.
+    rider.group.position.set(MOTOR_ANCHORS.seat.x, MOTOR_ANCHORS.seat.y - 0.95, 0)
     g.userData.rider = rider
     rider.group.rotation.y = Math.PI / 2
     rider.legs[0].rotation.x = -1.35
@@ -514,6 +524,21 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
     { obj: motorcycle(0x2e9e4f, 'Mas Ojek', 2), x: -16, z: 8.9, dir: 1, speed: 5.2 },
     { obj: motorcycle(0xe6782e, 'Bu Rina', 5), x: 14, z: 10.7, dir: -1, speed: 4.4 },
   ]
+  // Debug: ?debugRider=1 parks one stationary rider on the forecourt with
+  // anchor markers, so the seated pose can be checked from the side.
+  if (new URLSearchParams(window.location.search).has('debugRider')) {
+    const dbg = motorcycle(0x2e4a8a, 'Mas Ojek', 3)
+    dbg.position.set(1.6, 0, 6.1)
+    for (const anchor of Object.values(MOTOR_ANCHORS)) {
+      const dot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.035, 8, 8),
+        new THREE.MeshBasicMaterial({ color: 0xff00ff }),
+      )
+      dot.position.copy(anchor)
+      dbg.add(dot)
+    }
+    group.add(dbg)
+  }
   for (const t of traffic) {
     t.obj.position.set(t.x, 0, t.z)
     t.obj.rotation.y = t.dir > 0 ? 0 : Math.PI
