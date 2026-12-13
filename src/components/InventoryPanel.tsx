@@ -13,7 +13,7 @@ import {
 
 interface Props {
   fixtureId: string
-  onClose: () => void
+  onClose: (relock?: boolean) => void
 }
 
 /**
@@ -29,7 +29,8 @@ export default function InventoryPanel({ fixtureId, onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) onClose()
+      if (e.code === 'Escape') onClose()
+      else if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) onClose(true)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -51,7 +52,7 @@ export default function InventoryPanel({ fixtureId, onClose }: Props) {
             <div className="text-base font-black">{fixture.label}</div>
           </div>
           <button
-            onClick={onClose}
+            onClick={() => onClose(true)}
             className="rounded-sm border-2 border-[#f7efd8]/70 px-2.5 py-1 text-xs font-bold hover:bg-white/15"
           >
             Tutup

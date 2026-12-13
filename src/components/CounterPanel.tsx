@@ -11,7 +11,7 @@ interface Props {
   /** Same rule the checkout enforces, so the button never lies. */
   canCheckout: boolean
   onCheckout: () => CheckoutResult
-  onClose: () => void
+  onClose: (relock?: boolean) => void
 }
 
 /**
@@ -25,10 +25,11 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
   useEffect(() => subscribe(() => force((n) => n + 1)), [])
   useEffect(() => subscribeBasket(() => force((n) => n + 1)), [])
 
-  // Only Escape closes the panel here: E is the pay/checkout key at the counter.
+  // Escape/Q close the panel here: E is the pay/checkout key at the counter.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.code === 'Escape') onClose()
+      if (e.code === 'KeyQ' && !e.repeat) onClose(true)
       if (e.code === 'KeyE' && order && !e.repeat) {
         setResult(onCheckout())
       }
@@ -67,7 +68,7 @@ export default function CounterPanel({ order, queueLength, canCheckout, onChecko
             <div className="text-base font-black">Meja Kasir</div>
           </div>
           <button
-            onClick={onClose}
+            onClick={() => onClose(true)}
             className="rounded-sm border-2 border-[#f7efd8]/70 px-2.5 py-1 text-xs font-bold hover:bg-white/15"
           >
             Tutup

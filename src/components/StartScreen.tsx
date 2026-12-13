@@ -76,8 +76,8 @@ export default function StartScreen({ touch, locked, onStart }: Props) {
               <>
                 <Key label="W A S D" hint="jalan" />
                 <Key label="Mouse" hint="lihat" />
-                <Key label="E" hint="interaksi" />
-                <Key label="C / Tab" hint="mode kursor" />
+                <Key label="Klik / E" hint="interaksi" />
+                <Key label="Q / Esc" hint="tutup panel" />
               </>
             )}
           </div>
