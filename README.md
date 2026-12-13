@@ -33,9 +33,11 @@ npm run preview     # serve dist/ locally on 127.0.0.1:4173
 
 ## Controls
 
-Desktop: WASD / arrow keys to move, mouse look (click to lock pointer),
-Shift to sprint, E to interact, Esc to release the pointer, M to mute,
-[ and ] to change volume, F3 for the performance overlay.
+Desktop: WASD / arrow keys to move, mouse look (pointer locks on start),
+Shift to sprint, left click or E to interact with the crosshair target,
+Q / Esc to close a panel (closing with X or Q re-locks the pointer; after
+Esc, click "Klik untuk lanjut"), M to mute, [ and ] to change volume,
+F3 for the performance overlay. There is no cursor mode.
 
 Mobile: left virtual joystick to move, drag on the right half to look,
 tap the E button to interact. Landscape orientation recommended.
@@ -103,6 +105,8 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
 - Cursor/pointer adaptation: C or Tab toggles free-cursor mode; in cursor
   mode clicking a shelf/counter opens it, clicking empty space re-captures
   pointer look in one click. HUD shows the current mode.
+  (Superseded by seamless mouse handling: cursor mode removed, click = E,
+  panels re-lock on close, "Klik untuk lanjut" overlay after Esc.)
 - Floor glitching fixed: mipmaps + anisotropy on floor/wall/asphalt,
   raised decals/contact shadows with render order (no more z-fight crawl).
 - More realistic, still pixelated: ACES tone mapping, sun shadows, painted

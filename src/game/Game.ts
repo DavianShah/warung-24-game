@@ -29,8 +29,6 @@ export interface Hooks {
   onLockChange: (locked: boolean) => void
   /** Called when a tap interact happens on mobile. */
   onStats: (stats: { fps: number; calls: number; triangles: number }) => void
-  /** Cursor mode (free mouse) vs pointer mode (mouse look). */
-  onCursorMode?: (cursor: boolean) => void
   /** In-game clock, hours 0..24. */
   onClock?: (hours: number) => void
 }
@@ -76,10 +74,7 @@ export class Game {
   environment: Environment
   /** In-game time of day, hours. Starts at 09:00. */
   hours = 9
-  /** True when the free cursor is showing instead of pointer-lock look. */
-  cursorMode = false
   private shopLights: THREE.Light[] = []
-  private mouseNdc = new THREE.Vector2(0, 0)
   service: ServiceSystem
   audio: AudioSystem
   /** Latest sale, for the HUD toast. */
@@ -157,8 +152,6 @@ export class Game {
     this.audio = new AudioSystem()
 
     canvas.addEventListener('click', this.onCanvasClick)
-    canvas.addEventListener('mousemove', this.onCanvasMouseMove)
-    window.addEventListener('keydown', this.onModeKey)
     document.addEventListener('pointerlockchange', this.onLockChange)
     document.addEventListener('visibilitychange', this.onVisibility)
     window.addEventListener('resize', this.resizeHandler)
@@ -172,43 +165,19 @@ export class Game {
     }
   }
 
-  private onCanvasMouseMove = (e: MouseEvent): void => {
-    this.mouseNdc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1)
-  }
-
   /**
-   * Cursor <-> pointer adaptation: C or Tab toggles. In cursor mode the
-   * mouse is free and clicking a shelf/counter opens it directly; clicking
-   * empty space (or pressing C again) re-captures pointer look in ONE click.
-   * No more Esc + double-click dance.
+   * Seamless mouse: while pointer-locked, left click interacts exactly
+   * like E (crosshair target). While unlocked, a click only re-locks and
+   * never interacts, so the locking click cannot reopen a panel.
    */
-  private onModeKey = (e: KeyboardEvent): void => {
-    if (this.input.isTouch || this.options.isPaused()) return
-    if (e.code === 'KeyC' || e.code === 'Tab') {
-      e.preventDefault()
-      this.setCursorMode(!this.cursorMode)
+  private onCanvasClick = (e: MouseEvent): void => {
+    if (this.options.isPaused() || this.input.isTouch || e.button !== 0) return
+    if (this.input.pointerLocked) {
+      this.input.interactPressed = true
+    } else {
+      this.input.clearPending()
+      this.input.requestPointerLock()
     }
-  }
-
-  setCursorMode(cursor: boolean): void {
-    this.cursorMode = cursor
-    if (cursor) this.input.exitPointerLock()
-    else this.input.requestPointerLock()
-    this.hooks.onCursorMode?.(cursor)
-  }
-
-  private onCanvasClick = (): void => {
-    if (this.options.isPaused() || this.input.isTouch) return
-    if (this.cursorMode) {
-      const hit = this.interaction.fromNdc(this.camera, this.mouseNdc)
-      if (hit) {
-        this.hooks.onInteract(hit)
-        return
-      }
-      this.setCursorMode(false)
-      return
-    }
-    if (!this.input.pointerLocked) this.input.requestPointerLock()
   }
 
   private onLockChange = (): void => {
@@ -349,11 +318,7 @@ export class Game {
     this.dither.render(this.renderer, this.scene, this.camera)
 
     // Crosshair target.
-    const hit = this.options.isPaused()
-      ? null
-      : this.cursorMode
-        ? this.interaction.fromNdc(this.camera, this.mouseNdc)
-        : this.interaction.fromCenter(this.camera)
+    const hit = this.options.isPaused() ? null : this.interaction.fromCenter(this.camera)
     const id = hit?.id ?? null
     if (id !== this.lastTargetId) {
       this.lastTargetId = id
@@ -386,8 +351,6 @@ export class Game {
     this.unsubscribeBasket()
     this.audio.dispose()
     this.renderer.domElement.removeEventListener('click', this.onCanvasClick)
-    this.renderer.domElement.removeEventListener('mousemove', this.onCanvasMouseMove)
-    window.removeEventListener('keydown', this.onModeKey)
     document.removeEventListener('pointerlockchange', this.onLockChange)
     document.removeEventListener('visibilitychange', this.onVisibility)
     window.removeEventListener('resize', this.resizeHandler)

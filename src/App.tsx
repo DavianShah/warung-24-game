@@ -25,7 +25,7 @@ export default function App() {
   const [debug, setDebug] = useState(false)
   const [frontOrder, setFrontOrder] = useState<CustomerOrder | null>(null)
   const [queueLength, setQueueLength] = useState(0)
-  const [cursorMode, setCursorMode] = useState(false)
+  const [lockPending, setLockPending] = useState(false)
   const [clock, setClock] = useState('09:00')
   const gameRef = useRef<Game | null>(null)
   const touch = useRef(window.matchMedia('(pointer: coarse)').matches).current
@@ -34,12 +34,28 @@ export default function App() {
     setOpenFixture(hit.id)
     gameRef.current?.input.exitPointerLock()
   }, [])
-  const closePanel = useCallback(() => {
-    // The E press that closes a panel also lands in world input; drop it so
-    // the panel does not instantly reopen on the next frame.
-    gameRef.current?.input.clearPending()
-    setOpenFixture(null)
-  }, [])
+  const requestLock = useCallback(() => {
+    if (touch) return
+    setLockPending(true)
+    gameRef.current?.input.requestPointerLock(() => setLockPending(false))
+    // If the browser neither locks nor rejects (older engines), fall back
+    // to showing the overlay instead of hiding it forever.
+    window.setTimeout(() => setLockPending(false), 800)
+  }, [touch])
+
+  const closePanel = useCallback(
+    (relock = false) => {
+      // The press/click that closes a panel must never reopen it: drop any
+      // queued world input first.
+      gameRef.current?.input.clearPending()
+      setOpenFixture(null)
+      // X / Q / E close: re-lock synchronously inside the gesture handler.
+      // Esc close passes relock=false (browser forbids immediate re-lock),
+      // so the "Klik untuk lanjut" overlay takes over.
+      if (relock) requestLock()
+    },
+    [requestLock],
+  )
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -71,7 +87,7 @@ export default function App() {
   const start = () => {
     setStarted(true)
     gameRef.current?.audio.start()
-    if (!touch) gameRef.current?.input.requestPointerLock()
+    requestLock()
   }
 
   return (
@@ -80,9 +96,11 @@ export default function App() {
         paused={paused}
         onTarget={setTarget}
         onInteract={onInteract}
-        onLockChange={setLocked}
+        onLockChange={(isLocked) => {
+          setLocked(isLocked)
+          if (isLocked) setLockPending(false)
+        }}
         onStats={setStats}
-        onCursorMode={setCursorMode}
         onClock={(hours) => {
           const label = `${String(Math.floor(hours)).padStart(2, '0')}:${String(Math.floor((hours % 1) * 60)).padStart(2, '0')}`
           setClock((prev) => (prev === label ? prev : label))
@@ -144,14 +162,20 @@ export default function App() {
           {clock}
         </div>
       )}
-      {started && !touch && !paused && (
-        <div className="cardboard-tag pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 rounded-sm px-3 py-1 text-[11px] font-bold">
-          {cursorMode
-            ? 'Mode kursor: klik rak/kasir untuk buka · klik area kosong atau C untuk mode pointer'
-            : locked
-              ? 'Mode pointer: C / Tab untuk mode kursor'
-              : 'Klik layar untuk menangkap mouse · C untuk mode kursor'}
-        </div>
+      {started && !touch && !paused && !locked && !lockPending && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation()
+            gameRef.current?.input.clearPending()
+            requestLock()
+          }}
+          className="absolute inset-0 z-30 flex items-center justify-center bg-black/45"
+        >
+          <span className="spanduk rounded-md px-6 py-3 text-lg font-black italic text-[#f7efd8]">
+            Klik untuk lanjut
+          </span>
+        </button>
       )}
     </div>
   )
