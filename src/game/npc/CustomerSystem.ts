@@ -188,11 +188,10 @@ export class CustomerSystem {
 
   private spawn(): void {
     if (this.activeCount >= MAX_CUSTOMERS) return
-    // Smallest free slot. Using activeCount duplicated a slot whenever the
-    // front customer was leaving while others were still queued.
-    const taken = new Set(this.actors.filter((a) => !a.leaving).map((a) => a.slot))
-    let slot = 0
-    while (taken.has(slot)) slot++
+    // Append behind everyone still queued. Taking the smallest free slot let
+    // a newcomer jump to slot 0 while the front customer was leaving.
+    const queued = this.actors.filter((a) => !a.leaving)
+    const slot = queued.length === 0 ? 0 : Math.max(...queued.map((a) => a.slot)) + 1
     const shirt = SHIRT_COLORS[Math.floor(this.rand() * SHIRT_COLORS.length)]
     const name = NAMES[this.nameIndex % NAMES.length]
     const person = buildPerson(shirt, name)
@@ -380,6 +379,9 @@ export class CustomerSystem {
     if (a.order.phase !== 'CANCELLED' && a.order.phase !== 'COMPLETED') {
       a.order.phase = 'LEAVING'
     }
+    // Promote the queue now, not when the leaver reaches the door: otherwise
+    // front is null for ~2s and a spawn can take slot 0 ahead of the queue.
+    this.compactQueue()
   }
 
   /** Called by the checkout after payment: the customer got their goods. */

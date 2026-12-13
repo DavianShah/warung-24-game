@@ -33,6 +33,9 @@ export default function App() {
     gameRef.current?.input.exitPointerLock()
   }, [])
   const closePanel = useCallback(() => {
+    // The E press that closes a panel also lands in world input; drop it so
+    // the panel does not instantly reopen on the next frame.
+    gameRef.current?.input.clearPending()
     setOpenFixture(null)
   }, [])
 

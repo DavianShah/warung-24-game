@@ -29,7 +29,7 @@ export default function InventoryPanel({ fixtureId, onClose }: Props) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || e.code === 'KeyE') onClose()
+      if (e.code === 'Escape' || (e.code === 'KeyE' && !e.repeat)) onClose()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
