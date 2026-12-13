@@ -45,7 +45,6 @@ import {
   glassMaterial,
   invisibleMaterial,
   metalMaterial,
-  neonSignMaterial,
   plainMaterial,
   priceTagMaterial,
   productMaterial,
@@ -549,12 +548,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(clock, -1.2, 2.35, -D / 2 + 0.02)
   group.add(clock)
 
-  // Hand-painted "BUKA 24 JAM" sign, lit, above the checkout counter.
-  const neon = poster(1.3, 0.65, neonSignMaterial())
-  at(neon, -0.45, 2.1, D / 2 - 0.06)
-  neon.rotation.y = Math.PI
-  group.add(neon)
-
   // Price tags clipped to the shelf edges (paper + red marker).
   const tagMat = priceTagMaterial()
   for (const [x, y, z] of [
@@ -789,34 +782,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     at(string, bx, 2.85, bz)
     group.add(string)
     void color
-  })
-
-  // Cigarette-pack grid inside the etalase front: rows of tiny fictional
-  // packs, the colour-blocked wall every warung counter has.
-  const cigColors = [0xc93a2e, 0xf7efd8, 0x1e7a4f, 0x2e4a8a, 0xf5b921]
-  cigColors.forEach((color, ci) => {
-    const rows = 3
-    const cols = 6
-    const inst = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(0.055, 0.085, 0.02),
-      plainMaterial(`etalase-pack-${ci}`, color),
-      rows * cols,
-    )
-    const m = new THREE.Matrix4()
-    let idx = 0
-    for (let row = 0; row < rows; row++) {
-      for (let col = 0; col < cols; col++) {
-        m.makeTranslation(
-          0.42 + ci * 0.16 + col * 0.028,
-          0.88 + row * 0.1,
-          4.12,
-        )
-        inst.setMatrixAt(idx++, m)
-      }
-    }
-    inst.instanceMatrix.needsUpdate = true
-    inst.frustumCulled = false
-    group.add(inst)
   })
 
   // Back-wall cubbies flanking the curtained door, packed with piles.
