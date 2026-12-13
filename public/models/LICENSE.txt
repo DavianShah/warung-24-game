@@ -1,0 +1,5 @@
+Character models: Quaternius Ultimate Modular Men / Ultimate Modular Women
+(Casual Character / Animated Woman via Poly Pizza), CC0 1.0 Universal
+(public domain). Modified: stripped to Idle+Walk clips, resampled,
+simplified and meshopt-compressed; materials recolored at runtime.
+https://creativecommons.org/publicdomain/zero/1.0/

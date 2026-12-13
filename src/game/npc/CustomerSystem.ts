@@ -14,6 +14,13 @@ import type { CustomerOrder, OrderLine } from '../state'
 import { totalShelfStock } from '../state'
 import { bubbleTexture } from '../world/props'
 import { clothingTexture, faceTexture } from '../world/textures'
+import {
+  buildRiggedPerson,
+  onCharactersReady,
+  pickCharacter,
+  preloadCharacters,
+  releaseCharacter,
+} from './characterModels'
 
 export interface CustomerActor {
   order: CustomerOrder
@@ -36,6 +43,7 @@ export interface CustomerActor {
   leaving: boolean
   /** Speech bubble above the head, shown while waiting for service. */
   bubble: THREE.Sprite
+  person: PersonHandle
   bubbleTexture: THREE.CanvasTexture
 }
 
@@ -89,7 +97,7 @@ function hex(n: number): string {
  * 3D asset: licensing and mobile weight ruled that out, so the realism
  * comes from proportion, cloth patterns and faces.
  */
-export function buildPerson(shirtColor: number, name: string, seed = 0): {
+function buildPrimitivePerson(shirtColor: number, name: string, seed = 0): {
   group: THREE.Group
   legs: THREE.Object3D[]
   arms: THREE.Object3D[]
@@ -284,6 +292,53 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
   return { group, legs, arms, torso, head: headGroup, garment }
 }
 
+export interface PersonHandle {
+  group: THREE.Group
+  legs: THREE.Object3D[]
+  arms: THREE.Object3D[]
+  torso: THREE.Object3D
+  head: THREE.Object3D
+  garment: THREE.Object3D | null
+  /** Advance idle/walk animation. Rigged model swaps in once loaded. */
+  update: (dt: number, moving: boolean) => void
+  dispose: () => void
+}
+
+/**
+ * A person: rigged CC0 glTF character (10 Indonesian configs, never two
+ * identical on screen) with the procedural person as instant fallback
+ * while models load or if loading fails.
+ */
+export function buildPerson(shirtColor: number, name: string, seed = 0, riggedAllowed = true): PersonHandle {
+  const primitive = buildPrimitivePerson(shirtColor, name, seed)
+  const cfg = pickCharacter(name, seed)
+  const group = new THREE.Group()
+  group.add(primitive.group)
+  let rigged: ReturnType<typeof buildRiggedPerson> = null
+  const swap = (): void => {
+    if (rigged) return
+    rigged = buildRiggedPerson(cfg)
+    if (rigged) {
+      group.remove(primitive.group)
+      group.add(rigged.group)
+    }
+  }
+  if (riggedAllowed) {
+    void preloadCharacters().then(swap)
+    onCharactersReady(swap)
+  }
+  return {
+    group,
+    legs: primitive.legs,
+    arms: primitive.arms,
+    torso: primitive.torso,
+    head: primitive.head,
+    garment: primitive.garment,
+    update: (dt, moving) => rigged?.update(dt, moving),
+    dispose: () => releaseCharacter(cfg),
+  }
+}
+
 export class CustomerSystem {
   private actors: CustomerActor[] = []
   private hooks: CustomerHooks
@@ -401,6 +456,7 @@ export class CustomerSystem {
       slot,
       leaving: false,
       bubble,
+      person,
       bubbleTexture: tex,
     })
     this.drawBubble(customerOrder, tex)
@@ -507,6 +563,7 @@ export class CustomerSystem {
         }
       } else if (this.followPath(a, pos, step)) {
         this.scene.remove(a.group)
+        a.person.dispose()
         this.actors = this.actors.filter((x) => x !== a)
         this.compactQueue()
         // Shop is empty now: start the random gap before the next arrival.
@@ -528,6 +585,7 @@ export class CustomerSystem {
 
       // Walk cycle while moving; subtle idle sway when standing.
       const moving = pos.distanceToSquared(a.target) > 0.02
+      a.person.update(dt, moving)
       if (moving) {
         // Face where we are walking; arrival code turns them to the counter.
         a.group.rotation.y = Math.atan2(a.target.x - pos.x, a.target.z - pos.z)

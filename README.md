@@ -162,3 +162,13 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
 - Pedestrians and customers follow lane waypoints; customers approach the
   etalase from the lane and leave along it.
 - F3 toggles a debug view: red collider boxes, green path lines/waypoints.
+
+### Characters (CC0 rigged glTF)
+- Quaternius Ultimate Modular Men/Women (CC0 1.0, see
+  public/models/LICENSE.txt), stripped to Idle+Walk, meshopt-compressed:
+  character-male 191 KB, character-female 192 KB (base64-encoded in repo).
+- 10 Indonesian configs from 2 base bodies: height/build/skin/hair/clothing
+  recolor plus peci, sarung, hijab, daster, school uniform, batik and ojek
+  accessories on Head/Hips bones. No two identical configs on screen.
+- Primitive people remain as instant load fallback; motorcycle riders stay
+  primitive until a seated pose exists (Task 4).
