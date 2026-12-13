@@ -9,9 +9,13 @@ import { Player } from './Player'
 import { InteractionSystem, type HitInteractable } from './InteractionSystem'
 import { buildShop } from './world/Shop'
 import { CustomerSystem } from './npc/CustomerSystem'
+import { ServiceSystem } from './ServiceSystem'
 import { AudioSystem } from './audio/AudioSystem'
 import { getState, subscribe, update } from './state'
-import type { ShelfStock } from './state'
+import type { CustomerOrder, ShelfStock } from './state'
+import { subscribeBasket, getBasket } from './serving'
+import { productPile } from './world/props'
+import { PRODUCT_MAP } from './products'
 import { DitherPass } from './DitherPass'
 import { saveNow } from './state'
 
@@ -58,10 +62,18 @@ export class Game {
   private bell: { mesh: THREE.Object3D; rest: number }
   private bellSwing = 0
   private unsubscribe: () => void
+  private unsubscribeBasket: () => void
+  private counterTray: THREE.Group
+  private trayPile: THREE.Group | null = null
   customers: CustomerSystem
+  service: ServiceSystem
   audio: AudioSystem
   /** Latest sale, for the HUD toast. */
   onSale: ((productId: string, qty: number, total: number, customer: string) => void) | null = null
+  /** Front customer's order changed (arrived, served, left). */
+  onFrontChange: ((order: CustomerOrder | null) => void) | null = null
+  /** A customer cancelled out of impatience. */
+  onCustomerCancel: ((order: CustomerOrder) => void) | null = null
   resizeHandler = (): void => this.resize()
 
   constructor(options: GameOptions) {
@@ -93,6 +105,7 @@ export class Game {
     this.animations = shop.animations
     this.syncStock = shop.syncStock
     this.bell = shop.bell
+    this.counterTray = shop.counterTray
     // Any state change (restock, sale) redraws the physical products.
     this.unsubscribe = subscribe(() => {
       this.syncStock(getState().fixtures)
@@ -104,11 +117,16 @@ export class Game {
     this.interaction = new InteractionSystem(shop.interactables)
     this.customers = new CustomerSystem(this.scene, {
       onEnter: () => this.ringBell(),
-      onSale: (productId, qty, total, customer) => {
-        this.audio.register()
-        this.onSale?.(productId, qty, total, customer)
-      },
+      onFrontChange: (order) => this.onFrontChange?.(order),
+      onCancel: (order) => this.onCustomerCancel?.(order),
     })
+    this.service = new ServiceSystem(this.customers)
+    this.service.setSaleHandler((order, total) => {
+      this.audio.register()
+      this.onSale?.(order.order[0]?.productId ?? '', 1, total, order.name)
+    })
+    // Rebuild the 3D pile on the counter whenever the basket changes.
+    this.unsubscribeBasket = subscribeBasket(() => this.redrawTray())
     this.audio = new AudioSystem()
 
     canvas.addEventListener('click', this.onCanvasClick)
@@ -151,6 +169,26 @@ export class Game {
   applyTouchLook(dx: number, dy: number): void {
     this.input.look.x -= dx * 0.005
     this.input.look.y -= dy * 0.005
+  }
+
+  /** Rebuild the 3D product pile on the counter from the serving basket. */
+  private redrawTray(): void {
+    if (!this.counterTray) return
+    if (this.trayPile) {
+      this.counterTray.remove(this.trayPile)
+      this.trayPile.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.geometry.dispose()
+      })
+      this.trayPile = null
+    }
+    const items = getBasket().flatMap((line) => {
+      const p = PRODUCT_MAP[line.productId]
+      return p ? Array.from({ length: line.qty }, () => ({ color: p.color, accent: p.accent })) : []
+    })
+    if (items.length === 0) return
+    this.trayPile = productPile(items, 5, 0.085)
+    this.trayPile.position.y = 0.015
+    this.counterTray.add(this.trayPile)
   }
 
   /** Ring the door bell (a customer entered). */
@@ -264,6 +302,7 @@ export class Game {
     this.input.exitPointerLock()
     this.input.dispose()
     this.unsubscribe()
+    this.unsubscribeBasket()
     this.audio.dispose()
     this.renderer.domElement.removeEventListener('click', this.onCanvasClick)
     document.removeEventListener('pointerlockchange', this.onLockChange)

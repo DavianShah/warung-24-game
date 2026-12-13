@@ -370,6 +370,70 @@ export function clipStrip(colors: number[], count = 5): THREE.Group {
   return group
 }
 
+/**
+ * A small 3D pile of product packets standing on a surface (the counter).
+ * Rebuilt from scratch on each change, which is cheap at this size
+ * (a handful of tiny boxes) and keeps it simple.
+ */
+export function productPile(
+  items: { color: string; accent: string }[],
+  maxPerRow = 6,
+  spacing = 0.09,
+): THREE.Group {
+  const group = new THREE.Group()
+  items.slice(0, 24).forEach((item, i) => {
+    const row = Math.floor(i / maxPerRow)
+    const col = i % maxPerRow
+    const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(item.color) })
+    const packet = boxMesh(0.075, 0.13, 0.03, mat)
+    at(packet, (col - (maxPerRow - 1) / 2) * spacing, 0.065 + row * 0.02, row * 0.04)
+    packet.rotation.y = (i % 3) * 0.12 - 0.12
+    group.add(packet)
+    // Accent stripe so piles read as distinct brands, not grey blobs.
+    const stripe = boxMesh(0.075, 0.03, 0.031, new THREE.MeshLambertMaterial({ color: new THREE.Color(item.accent) }))
+    at(stripe, packet.position.x, packet.position.y + 0.03, packet.position.z)
+    stripe.rotation.y = packet.rotation.y
+    group.add(stripe)
+  })
+  return group
+}
+
+/** Speech bubble sprite texture: white rounded box with a tail. */
+export function bubbleTexture(color = '#f7f2e4'): THREE.CanvasTexture {
+  const w = 64
+  const h = 48
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  ctx.clearRect(0, 0, w, h)
+  ctx.fillStyle = color
+  ctx.strokeStyle = '#2a2722'
+  ctx.lineWidth = 2
+  // Rounded top box + triangular tail.
+  ctx.beginPath()
+  ctx.moveTo(8, 4)
+  ctx.lineTo(w - 8, 4)
+  ctx.quadraticCurveTo(w - 4, 4, w - 4, 8)
+  ctx.lineTo(w - 4, 30)
+  ctx.quadraticCurveTo(w - 4, 34, w - 8, 34)
+  ctx.lineTo(34, 34)
+  ctx.lineTo(26, 44)
+  ctx.lineTo(26, 34)
+  ctx.lineTo(8, 34)
+  ctx.quadraticCurveTo(4, 34, 4, 30)
+  ctx.lineTo(4, 8)
+  ctx.quadraticCurveTo(4, 4, 8, 4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.magFilter = THREE.NearestFilter
+  tex.minFilter = THREE.NearestFilter
+  tex.colorSpace = THREE.SRGBColorSpace
+  return tex
+}
+
 /** Fake soft contact shadow quad under a prop. */
 export function contactShadow(w: number, d: number): THREE.Mesh {
   const mat = new THREE.MeshBasicMaterial({

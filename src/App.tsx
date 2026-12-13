@@ -11,6 +11,8 @@ import DebugOverlay from './components/DebugOverlay'
 import StartScreen from './components/StartScreen'
 import type { HitInteractable } from './game/InteractionSystem'
 import type { Game } from './game/Game'
+import type { CustomerOrder } from './game/state'
+import type { CheckoutResult } from './game/ServiceSystem'
 
 export default function App() {
   const [target, setTarget] = useState<HitInteractable | null>(null)
@@ -19,6 +21,8 @@ export default function App() {
   const [started, setStarted] = useState(false)
   const [stats, setStats] = useState<GameStats>({ fps: 0, calls: 0, triangles: 0 })
   const [debug, setDebug] = useState(false)
+  const [frontOrder, setFrontOrder] = useState<CustomerOrder | null>(null)
+  const [queueLength, setQueueLength] = useState(0)
   const gameRef = useRef<Game | null>(null)
   const touch = useRef(window.matchMedia('(pointer: coarse)').matches).current
 
@@ -59,6 +63,10 @@ export default function App() {
         onStats={setStats}
         onReady={(game) => {
           gameRef.current = game
+          game.onFrontChange = (order) => {
+            setFrontOrder(order ? { ...order } : null)
+            setQueueLength(game.customers.queue.length)
+          }
           game.onSale = (productId, qty, total, customer) => {
             window.dispatchEvent(
               new CustomEvent('warung:sale', {
@@ -91,7 +99,12 @@ export default function App() {
       )}
 
       {openFixture === 'kasir' ? (
-        <CounterPanel onClose={closePanel} />
+        <CounterPanel
+          order={frontOrder}
+          queueLength={queueLength}
+          onCheckout={() => gameRef.current?.service.checkout() ?? { ok: false, reason: 'no-customer' } as CheckoutResult}
+          onClose={closePanel}
+        />
       ) : (
         openFixture && <InventoryPanel fixtureId={openFixture} onClose={closePanel} />
       )}

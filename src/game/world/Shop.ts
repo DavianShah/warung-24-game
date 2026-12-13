@@ -75,6 +75,8 @@ export interface ShopResult {
   syncStock: (stock: Record<string, ShelfStock>) => void
   /** Door bell objects the game can ring when someone enters. */
   bell: { mesh: THREE.Object3D; rest: number }
+  /** Tray on the counter where served products are placed. */
+  counterTray: THREE.Group
 }
 
 const W = 5
@@ -404,6 +406,19 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   markInteractable(counter, { id: 'kasir', kind: 'counter', label: 'Meja Kasir' })
   pendingColliders.push(counter)
   interactables.push(counter)
+
+  // Tray on the shopkeeper's side of the counter: delivered products are
+  // placed here as real 3D models, so the customer can see the goods.
+  const counterTray = new THREE.Group()
+  const trayBoard = boxMesh(0.55, 0.015, 0.32, plainMaterial('tray', 0x4a4a48))
+  at(trayBoard, 0, 0.008, 0)
+  counterTray.add(trayBoard)
+  const trayRim = boxMesh(0.55, 0.03, 0.02, plainMaterial('tray-rim', 0x2f2f2e))
+  at(trayRim, 0, 0.02, -0.16)
+  counterTray.add(trayRim)
+  at(counterTray, -1.95, 0.925, 2.95)
+  counterTray.rotation.y = 0.25
+  group.add(counterTray)
   group.add(at(contactShadow(1.6, 0.9), -1.5, 0, 3.0))
 
   // ---------------------------------------------------------- cardboard boxes
@@ -630,7 +645,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     if (obj.userData.hitbox) interactables.push(obj)
   })
 
-  return { group, interactables, colliders, lights, animations, syncStock, bell: { mesh: bellPivot, rest: 0 } }
+  return { group, interactables, colliders, lights, animations, syncStock, bell: { mesh: bellPivot, rest: 0 }, counterTray }
 }
 
 /** A metal shelf stocked with product rows according to saved counts. */

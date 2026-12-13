@@ -22,6 +22,44 @@ export interface SaleRecord {
   customer: string
 }
 
+/** Explicit transaction states for a served customer. */
+export type CustomerPhase =
+  | 'ARRIVING'
+  | 'WAITING'
+  | 'ORDERING'
+  | 'SERVING'
+  | 'READY_FOR_CHECKOUT'
+  | 'COMPLETED'
+  | 'LEAVING'
+  | 'CANCELLED'
+
+/** One line of a customer's order. */
+export interface OrderLine {
+  productId: string
+  qty: number
+}
+
+/**
+ * A customer being served. Runtime-only (never saved): the order, what has
+ * been handed over, and patience live here, while shelf stock and cash live
+ * in the persisted state. Delivered products are separate from the order so
+ * a mismatch can be detected instead of silently accepted.
+ */
+export interface CustomerOrder {
+  id: number
+  name: string
+  phase: CustomerPhase
+  order: OrderLine[]
+  delivered: OrderLine[]
+  /** Seconds of patience left before the customer gives up. */
+  patience: number
+  maxPatience: number
+  /** Total value of the order, in rupiah. */
+  total: number
+  /** What the customer can pay; payment is exact for now. */
+  budget: number
+}
+
 export interface GameState {
   version: number
   /** Cash on hand, in rupiah */
@@ -204,34 +242,62 @@ export function setShelfCount(fixtureId: string, productId: string, next: number
 let saleId = 1
 
 /**
- * Complete a sale: take units off the shelf, add the money, log it.
- * Returns the sale record, or null when the shelf does not hold enough.
- * This is the only place cash and stock change together, so the 3D shelf,
- * the panel and the sales log can never disagree.
+ * Complete a multi-product sale atomically: validate every line against the
+ * shelves first, then apply all changes in one update. If anything is short,
+ * nothing changes at all, so a double click can never duplicate a sale or
+ * push stock negative. Returns the sale records, or null when it failed.
  */
-export function sellProduct(
-  fixtureId: string,
-  productId: string,
-  qty: number,
-  unitPrice: number,
+export function sellOrder(
+  lines: { productId: string; qty: number }[],
   customer: string,
-): SaleRecord | null {
-  const shelf = state.fixtures[fixtureId]
-  if (!shelf || (shelf[productId] ?? 0) < qty) return null
-  const record: SaleRecord = {
-    id: saleId++,
-    productId,
-    qty,
-    total: qty * unitPrice,
-    at: Date.now(),
-    customer,
+): SaleRecord[] | null {
+  if (lines.length === 0) return null
+
+  // 1. Validate against the current state without touching it.
+  const shelfCopy: Record<string, ShelfStock> = {}
+  for (const f of FIXTURES) shelfCopy[f.id] = { ...(state.fixtures[f.id] ?? {}) }
+  const records: SaleRecord[] = []
+  for (const line of lines) {
+    const product = PRODUCTS.find((p) => p.id === line.productId)
+    if (!product || line.qty <= 0) return null
+    let remaining = line.qty
+    for (const f of FIXTURES) {
+      const available = shelfCopy[f.id][line.productId] ?? 0
+      if (available <= 0) continue
+      const take = Math.min(available, remaining)
+      shelfCopy[f.id][line.productId] = available - take
+      remaining -= take
+      if (remaining === 0) break
+    }
+    if (remaining > 0) return null
+    records.push({
+      id: saleId++,
+      productId: line.productId,
+      qty: line.qty,
+      total: line.qty * product.price,
+      at: Date.now(),
+      customer,
+    })
   }
+
+  // 2. Apply everything in one update (listeners see one consistent state).
+  const total = records.reduce((sum, r) => sum + r.total, 0)
   update((draft) => {
-    draft.fixtures[fixtureId][productId] = (draft.fixtures[fixtureId][productId] ?? 0) - qty
-    draft.cash += record.total
-    draft.sales = [record, ...draft.sales].slice(0, 20)
+    for (const line of lines) {
+      let remaining = line.qty
+      for (const f of FIXTURES) {
+        const available = draft.fixtures[f.id][line.productId] ?? 0
+        if (available <= 0) continue
+        const take = Math.min(available, remaining)
+        draft.fixtures[f.id][line.productId] = available - take
+        remaining -= take
+        if (remaining === 0) break
+      }
+    }
+    draft.cash += total
+    draft.sales = [...records.slice().reverse(), ...draft.sales].slice(0, 20)
   })
-  return record
+  return records
 }
 
 /** Find the first fixture holding at least one unit of a product. */
@@ -241,4 +307,50 @@ export function findStockFor(productId: string): { fixtureId: string; count: num
     if (count > 0) return { fixtureId: f.id, count }
   }
   return null
+}
+
+/** Total units of a product across every shelf. */
+export function totalShelfStock(productId: string): number {
+  let total = 0
+  for (const f of FIXTURES) total += state.fixtures[f.id]?.[productId] ?? 0
+  return total
+}
+
+/**
+ * Remove up to n units of a product from the shelves (into the serving
+ * basket). Returns how many were actually removed.
+ */
+export function takeFromShelf(productId: string, n: number): number {
+  let taken = 0
+  update((draft) => {
+    let remaining = Math.max(0, Math.floor(n))
+    for (const f of FIXTURES) {
+      if (remaining === 0) break
+      const available = draft.fixtures[f.id]?.[productId] ?? 0
+      if (available <= 0) continue
+      const take = Math.min(available, remaining)
+      draft.fixtures[f.id][productId] = available - take
+      remaining -= take
+      taken += take
+    }
+  })
+  return taken
+}
+
+/** Put n units of a product back onto a shelf with room (respects capacity). */
+export function putOnShelf(productId: string, n: number): void {
+  let remaining = Math.max(0, Math.floor(n))
+  if (remaining === 0) return
+  update((draft) => {
+    for (const f of FIXTURES) {
+      if (remaining === 0) break
+      if (!f.products.includes(productId)) continue
+      const current = draft.fixtures[f.id]?.[productId] ?? 0
+      const room = f.capacity - current
+      if (room <= 0) continue
+      const put = Math.min(room, remaining)
+      draft.fixtures[f.id][productId] = current + put
+      remaining -= put
+    }
+  })
 }

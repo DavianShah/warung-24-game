@@ -1,38 +1,51 @@
 /**
- * Customer NPCs: low-poly people who walk in, pick a product, pay at the
- * counter and leave. Deterministic, tiny state machine, no pathfinding:
- * the shop is one open room, so straight-line walking between waypoints is
- * enough and a customer never walks through a fixture because waypoints
- * are chosen in front of them.
+ * Customers in a traditional warung: they queue in front of the cashier
+ * counter and wait to be served. They never walk to shelves, never pick up
+ * products and never pay on their own: the shopkeeper (the player) fetches
+ * the goods and completes the checkout.
+ *
+ * Movement is straight-line between fixed waypoints (door -> queue slot),
+ * which is enough for one open room and keeps customers out of fixtures.
  */
 
 import * as THREE from 'three'
-import { PRODUCT_MAP } from '../products'
-import { FIXTURE_MAP } from '../fixtures'
-import { findStockFor, sellProduct } from '../state'
+import { PRODUCT_MAP, PRODUCTS } from '../products'
+import type { CustomerOrder, OrderLine } from '../state'
+import { totalShelfStock } from '../state'
+import { bubbleTexture } from '../world/props'
 
-type Phase = 'entering' | 'toShelf' | 'browsing' | 'toCounter' | 'paying' | 'leaving' | 'done'
-
-interface Customer {
+export interface CustomerActor {
+  order: CustomerOrder
   group: THREE.Group
   legs: THREE.Object3D[]
   arms: THREE.Object3D[]
-  phase: Phase
+  torso: THREE.Object3D
+  head: THREE.Object3D
   target: THREE.Vector3
-  timer: number
-  productId: string | null
-  fixtureId: string | null
-  qty: number
   walkTime: number
-  name: string
+  idleTime: number
+  /** Queue slot this customer owns (0 = at the counter). */
+  slot: number
+  leaving: boolean
+  /** Speech bubble above the head, shown while waiting for service. */
+  bubble: THREE.Sprite
+  bubbleTexture: THREE.CanvasTexture
 }
 
 export interface CustomerHooks {
-  /** Fired when a customer completes a purchase. */
-  onSale: (productId: string, qty: number, total: number, customer: string) => void
-  /** Fired when a customer crosses the doorway (bell time). */
+  /** A new customer appeared at the door. */
   onEnter: () => void
+  /** A customer reached the front and is waiting to be served. */
+  onFrontChange: (front: CustomerOrder | null) => void
+  /** A customer gave up and left. */
+  onCancel: (order: CustomerOrder) => void
 }
+
+/** Maximum people in the shop at once (queue included). */
+export const MAX_CUSTOMERS = 3
+
+/** Seconds a customer waits before giving up, plus per-item extra. */
+const BASE_PATIENCE = 90
 
 const NAMES = ['Pak Hasan', 'Bu Siti', 'Mas Arif', 'Bu Yuli', 'Pak Rohim', 'Dik Fajar', 'Bu Ningsih', 'Pak Toha']
 
@@ -40,8 +53,18 @@ const SHIRT_COLORS = [0x3a6fb4, 0xb44a3a, 0x4f8f6a, 0xd9a441, 0x8a5ab4, 0xd97a8a
 const SKIN = 0xb98a5e
 const PANTS = 0x2f3438
 
-/** A simple standing person: head, torso, two arms, two legs. */
-function buildPerson(shirtColor: number): { group: THREE.Group; legs: THREE.Object3D[]; arms: THREE.Object3D[] } {
+/** Queue positions, in front of the counter, customer side (z > counter). */
+const COUNTER_SPOT = new THREE.Vector3(-0.9, 0, 4.1)
+const QUEUE_SPACING = 0.75
+const DOOR_SPOT = new THREE.Vector3(0, 0, 4.6)
+
+function buildPerson(shirtColor: number): {
+  group: THREE.Group
+  legs: THREE.Object3D[]
+  arms: THREE.Object3D[]
+  torso: THREE.Object3D
+  head: THREE.Object3D
+} {
   const group = new THREE.Group()
   const shirt = new THREE.MeshLambertMaterial({ color: shirtColor })
   const skin = new THREE.MeshLambertMaterial({ color: SKIN })
@@ -55,7 +78,7 @@ function buildPerson(shirtColor: number): { group: THREE.Group; legs: THREE.Obje
   head.position.y = 1.37
   group.add(head)
 
-  // Peci / cap, the most Indonesian silhouette cue at this size.
+  // Peci / cap, the strongest Indonesian silhouette cue at this size.
   const cap = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.07, 0.21), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }))
   cap.position.y = 1.5
   group.add(cap)
@@ -82,18 +105,18 @@ function buildPerson(shirtColor: number): { group: THREE.Group; legs: THREE.Obje
     arms.push(pivot)
   }
 
-  return { group, legs, arms }
+  return { group, legs, arms, torso, head }
 }
 
 export class CustomerSystem {
-  private customers: Customer[] = []
+  private actors: CustomerActor[] = []
   private hooks: CustomerHooks
-  private spawnTimer = 4
+  private spawnTimer = 3
   private nameIndex = 0
+  private orderId = 1
   private scene: THREE.Object3D
-  /** Deterministic pseudo-random kept per customer so saves look the same. */
   private rand = (() => {
-    let s = 1234567
+    let s = 987654321
     return () => {
       s = (s * 1664525 + 1013904223) >>> 0
       return s / 4294967296
@@ -105,151 +128,240 @@ export class CustomerSystem {
     this.hooks = hooks
   }
 
-  get activeCount(): number {
-    return this.customers.filter((c) => c.phase !== 'done').length
+  /** The customer currently at the front of the queue, if any. */
+  get front(): CustomerActor | null {
+    return this.actors.find((a) => a.slot === 0 && !a.leaving) ?? null
   }
 
-  /** Where the customer at index i heads: the aisle in front of a fixture. */
-  private shelfSpot(fixtureId: string): THREE.Vector3 {
-    switch (fixtureId) {
-      case 'rak-makanan':
-        return new THREE.Vector3(-1.5, 0, -0.6)
-      case 'rak-sembako':
-        return new THREE.Vector3(1.5, 0, -1.7)
-      case 'kulkas':
-        return new THREE.Vector3(1.35, 0, 1.7)
-      case 'etalase':
-        return new THREE.Vector3(0.7, 0, 1.35)
-      default:
-        return new THREE.Vector3(0, 0, 0)
+  get queue(): CustomerActor[] {
+    return this.actors.filter((a) => !a.leaving).sort((a, b) => a.slot - b.slot)
+  }
+
+  get activeCount(): number {
+    return this.actors.filter((a) => !a.leaving).length
+  }
+
+  /** Generate a small, plausible order from products that are on the shelves. */
+  private makeOrder(): { order: OrderLine[]; total: number } {
+    // Never ask for more than the shop can actually supply, or the order
+    // would be impossible and the customer would cancel through no fault
+    // of the player.
+    const available = PRODUCTS.filter((p) => totalShelfStock(p.id) > 0)
+    if (available.length === 0) return { order: [], total: 0 }
+    const lineCount = 1 + Math.floor(this.rand() * Math.min(3, available.length))
+    const picked = new Map<string, number>()
+    for (let i = 0; i < lineCount; i++) {
+      const p = available[Math.floor(this.rand() * available.length)]
+      const cap = Math.min(2, totalShelfStock(p.id) - (picked.get(p.id) ?? 0))
+      if (cap <= 0) continue
+      const qty = 1 + Math.floor(this.rand() * cap)
+      picked.set(p.id, (picked.get(p.id) ?? 0) + qty)
     }
+    if (picked.size === 0) return { order: [], total: 0 }
+    const order: OrderLine[] = [...picked].map(([productId, qty]) => ({ productId, qty }))
+    const total = order.reduce((sum, l) => sum + (PRODUCT_MAP[l.productId]?.price ?? 0) * l.qty, 0)
+    return { order, total }
   }
 
   private spawn(): void {
+    const slot = this.activeCount
+    if (slot >= MAX_CUSTOMERS) return
     const shirt = SHIRT_COLORS[Math.floor(this.rand() * SHIRT_COLORS.length)]
     const person = buildPerson(shirt)
-    const name = NAMES[this.nameIndex++ % NAMES.length]
-    person.group.position.set((this.rand() - 0.5) * 1.2, 0, 5.8)
+    person.group.position.copy(DOOR_SPOT)
     this.scene.add(person.group)
-    this.customers.push({
+
+    const { order, total } = this.makeOrder()
+    // Empty shelves: nobody comes in asking for nothing.
+    if (order.length === 0) {
+      this.scene.remove(person.group)
+      return
+    }
+    const maxPatience = BASE_PATIENCE + order.reduce((s, l) => s + l.qty * 8, 0)
+    const customerOrder: CustomerOrder = {
+      id: this.orderId++,
+      name: NAMES[this.nameIndex++ % NAMES.length],
+      phase: 'ARRIVING',
+      order,
+      delivered: [],
+      patience: maxPatience,
+      maxPatience,
+      total,
+      budget: Math.ceil(total / 5000) * 5000 + 5000,
+    }
+
+    // Speech bubble sprite above the head, redrawn when the order changes.
+    const tex = bubbleTexture()
+    const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }))
+    bubble.position.set(0.0, 1.85, 0)
+    bubble.scale.set(0.7, 0.52, 1)
+    person.group.add(bubble)
+
+    this.actors.push({
+      order: customerOrder,
       group: person.group,
       legs: person.legs,
       arms: person.arms,
-      phase: 'entering',
-      target: new THREE.Vector3(0, 0, 1.6),
-      timer: 0,
-      productId: null,
-      fixtureId: null,
-      qty: 1,
+      torso: person.torso,
+      head: person.head,
+      target: this.slotPosition(slot),
       walkTime: 0,
-      name,
+      idleTime: this.rand() * 10,
+      slot,
+      leaving: false,
+      bubble,
+      bubbleTexture: tex,
     })
+    this.drawBubble(customerOrder, tex)
     this.hooks.onEnter()
+    this.notifyFront()
   }
 
-  private pickProduct(c: Customer): void {
-    // Deterministic demand: customers want anything that is actually on a shelf.
-    const candidates = Object.keys(PRODUCT_MAP).filter((pid) => findStockFor(pid) !== null)
-    if (candidates.length === 0) {
-      c.phase = 'leaving'
-      c.target.set(0, 0, 5.5)
-      return
-    }
-    const pid = candidates[Math.floor(this.rand() * candidates.length)]
-    const where = findStockFor(pid)
-    if (!where) return
-    c.productId = pid
-    c.fixtureId = where.fixtureId
-    c.qty = this.rand() < 0.35 ? 2 : 1
-    c.phase = 'toShelf'
-    c.target.copy(this.shelfSpot(where.fixtureId))
+  /** Paint the customer's order onto their bubble ("2 Indomie, 1 Aqua"). */
+  private drawBubble(order: CustomerOrder, tex: THREE.CanvasTexture): void {
+    const canvas = tex.image as HTMLCanvasElement
+    const ctx = canvas.getContext('2d')!
+    const w = canvas.width
+    const h = canvas.height
+    ctx.clearRect(0, 0, w, h)
+    // Bubble body with tail (same shape as bubbleTexture).
+    ctx.fillStyle = '#f7f2e4'
+    ctx.strokeStyle = '#2a2722'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(8, 4)
+    ctx.lineTo(w - 8, 4)
+    ctx.quadraticCurveTo(w - 4, 4, w - 4, 8)
+    ctx.lineTo(w - 4, 30)
+    ctx.quadraticCurveTo(w - 4, 34, w - 8, 34)
+    ctx.lineTo(34, 34)
+    ctx.lineTo(26, 44)
+    ctx.lineTo(26, 34)
+    ctx.lineTo(8, 34)
+    ctx.quadraticCurveTo(4, 34, 4, 30)
+    ctx.lineTo(4, 8)
+    ctx.quadraticCurveTo(4, 4, 8, 4)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    // Order text, one product per line, abbreviated so it fits.
+    ctx.fillStyle = '#26221c'
+    ctx.font = 'bold 8px monospace'
+    ctx.textAlign = 'left'
+    order.order.slice(0, 2).forEach((line, i) => {
+      const p = PRODUCT_MAP[line.productId]
+      const name = (p?.brand ?? line.productId).split(' ')[0].slice(0, 8)
+      ctx.fillText(`${name} ${line.qty}`, 9, 15 + i * 10)
+    })
+    if (order.order.length > 2) ctx.fillText('...', 9, 35)
+    tex.needsUpdate = true
   }
 
+  private slotPosition(slot: number): THREE.Vector3 {
+    if (slot === 0) return COUNTER_SPOT.clone()
+    // Queue runs back toward the door, slightly offset so people are visible.
+    return new THREE.Vector3(
+      COUNTER_SPOT.x + slot * 0.12,
+      0,
+      COUNTER_SPOT.z + slot * QUEUE_SPACING,
+    )
+  }
+
+  /** Tell the UI which order is at the front (and its phase). */
+  private notifyFront(): void {
+    this.hooks.onFrontChange(this.front?.order ?? null)
+  }
+
+  /** Reassign slots after someone leaves, then re-target everyone. */
+  private compactQueue(): void {
+    const waiting = this.actors.filter((a) => !a.leaving).sort((a, b) => a.slot - b.slot)
+    waiting.forEach((a, i) => {
+      if (a.slot !== i) {
+        a.slot = i
+        a.target.copy(this.slotPosition(i))
+        if (a.order.phase === 'WAITING' && i === 0) a.order.phase = 'ORDERING'
+      }
+    })
+    this.notifyFront()
+  }
+
+  /** Patience of the front customer only ticks down while being served. */
   update(dt: number): void {
-    // Keep the shop small: at most 2 customers at once.
     this.spawnTimer -= dt
-    if (this.spawnTimer <= 0 && this.activeCount < 2) {
+    if (this.spawnTimer <= 0 && this.activeCount < MAX_CUSTOMERS) {
       this.spawn()
-      this.spawnTimer = 9 + this.rand() * 6
+      this.spawnTimer = 14 + this.rand() * 10
     }
 
-    for (const c of this.customers) {
-      if (c.phase === 'done') continue
-      const pos = c.group.position
-      const step = dt * 1.15
+    for (const a of this.actors) {
+      const pos = a.group.position
+      const step = dt * 1.05
 
-      switch (c.phase) {
-        case 'entering':
-          if (moveToward(pos, c.target, step)) {
-            c.phase = 'browsing'
-            c.timer = 0
-            this.pickProduct(c)
+      if (!a.leaving) {
+        const arrived = moveToward(pos, a.target, step)
+        if (arrived) {
+          if (a.order.phase === 'ARRIVING') {
+            a.order.phase = a.slot === 0 ? 'ORDERING' : 'WAITING'
+            this.notifyFront()
           }
-          break
-        case 'toShelf':
-          if (moveToward(pos, c.target, step)) {
-            c.phase = 'browsing'
-            c.timer = 1.6 + this.rand() * 1.2
-          }
-          break
-        case 'browsing':
-          c.timer -= dt
-          if (c.timer <= 0) {
-            c.phase = 'toCounter'
-            c.target.set(-1.05, 0, 2.55)
-          }
-          break
-        case 'toCounter':
-          if (moveToward(pos, c.target, step)) {
-            c.phase = 'paying'
-            c.timer = 0.5
-          }
-          break
-        case 'paying':
-          c.timer -= dt
-          if (c.timer <= 0) {
-            const pid = c.productId
-            const fid = c.fixtureId
-            const product = pid ? PRODUCT_MAP[pid] : null
-            if (pid && fid && product) {
-              // The shelf may have sold out while the customer walked over.
-              const sale = sellProduct(fid, pid, c.qty, product.price, c.name)
-              if (sale) this.hooks.onSale(pid, sale.qty, sale.total, c.name)
-            }
-            c.phase = 'leaving'
-            c.target.set((this.rand() - 0.5) * 1.0, 0, 6.2)
-          }
-          break
-        case 'leaving':
-          if (moveToward(pos, c.target, step)) {
-            c.phase = 'done'
-            this.scene.remove(c.group)
-          }
-          break
+          // Face the shopkeeper (toward the counter, -z side).
+          a.group.rotation.y = Math.atan2(COUNTER_SPOT.x - pos.x, 3.0 - pos.z)
+        }
+      } else if (moveToward(pos, a.target, step)) {
+        this.scene.remove(a.group)
+        this.actors = this.actors.filter((x) => x !== a)
+        this.compactQueue()
       }
 
-      // Walk cycle: legs and arms swing while moving, settle when idle.
-      const moving = c.phase !== 'browsing' && c.phase !== 'paying'
+      // Patience: only the front customer is under pressure.
+      if (a.slot === 0 && !a.leaving && (a.order.phase === 'ORDERING' || a.order.phase === 'SERVING' || a.order.phase === 'READY_FOR_CHECKOUT')) {
+        a.order.patience = Math.max(0, a.order.patience - dt)
+        if (a.order.patience === 0) {
+          a.order.phase = 'CANCELLED'
+          this.hooks.onCancel(a.order)
+          this.startLeaving(a)
+        }
+      }
+
+      // Walk cycle while moving; subtle idle sway when standing.
+      const moving = pos.distanceToSquared(a.target) > 0.02
       if (moving) {
-        c.walkTime += dt * 8
-        const swing = Math.sin(c.walkTime) * 0.5
-        c.legs[0].rotation.x = swing
-        c.legs[1].rotation.x = -swing
-        c.arms[0].rotation.x = -swing * 0.7
-        c.arms[1].rotation.x = swing * 0.7
+        a.walkTime += dt * 8
+        const swing = Math.sin(a.walkTime) * 0.5
+        a.legs[0].rotation.x = swing
+        a.legs[1].rotation.x = -swing
+        a.arms[0].rotation.x = -swing * 0.7
+        a.arms[1].rotation.x = swing * 0.7
       } else {
-        c.walkTime = 0
-        for (const l of c.legs) l.rotation.x *= 0.85
-        for (const a of c.arms) a.rotation.x *= 0.85
+        a.walkTime = 0
+        a.idleTime += dt
+        // Breathe: tiny torso bob and head turn, so they never look frozen.
+        a.torso.position.y = 1.05 + Math.sin(a.idleTime * 1.8) * 0.008
+        a.head.rotation.y = Math.sin(a.idleTime * 0.5) * 0.25
+        a.arms[0].rotation.x = Math.sin(a.idleTime * 1.8) * 0.04
+        a.arms[1].rotation.x = -Math.sin(a.idleTime * 1.8) * 0.04
+        for (const l of a.legs) l.rotation.x *= 0.8
       }
-
-      // Face the direction of travel.
-      const dx = c.target.x - pos.x
-      const dz = c.target.z - pos.z
-      if (dx * dx + dz * dz > 0.01) c.group.rotation.y = Math.atan2(dx, dz)
     }
+  }
 
-    this.customers = this.customers.filter((c) => c.phase !== 'done')
+  private startLeaving(a: CustomerActor): void {
+    a.leaving = true
+    a.target.set(DOOR_SPOT.x, 0, 6.4)
+    a.order.phase = a.order.phase === 'CANCELLED' ? 'CANCELLED' : 'LEAVING'
+  }
+
+  /** Called by the checkout after payment: the customer got their goods. */
+  completeServing(a: CustomerActor): void {
+    a.order.phase = 'COMPLETED'
+    this.startLeaving(a)
+    this.notifyFront()
+  }
+
+  /** Called when the player hands over goods: updates the delivered list. */
+  setDelivered(a: CustomerActor, delivered: OrderLine[]): void {
+    a.order.delivered = delivered
+    if (a.order.phase === 'ORDERING') a.order.phase = 'SERVING'
   }
 }
 
@@ -266,12 +378,4 @@ function moveToward(pos: THREE.Vector3, target: THREE.Vector3, step: number): bo
   pos.x += (dx / dist) * step
   pos.z += (dz / dist) * step
   return false
-}
-
-/** Fixture whose shelf a customer should visit for a product. */
-export function fixtureForProduct(productId: string): string | null {
-  for (const f of Object.values(FIXTURE_MAP)) {
-    if (f.products.includes(productId)) return f.id
-  }
-  return null
 }

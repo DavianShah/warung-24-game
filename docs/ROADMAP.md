@@ -31,15 +31,26 @@
 - [ ] Owner verification on laptop + phone
 - [ ] Adaptive resolution tuning on real devices
 
-## Milestone 3 — Day / night & stock ordering
+## Milestone 3 — Traditional serving system  (Iteration 3, done pending owner review)
+- [x] Customers queue at the counter instead of self-service
+- [x] Explicit transaction states (ARRIVING..CANCELLED)
+- [x] Random orders with speech bubbles (only products in stock)
+- [x] Serving basket separate from shelf stock and from the order
+- [x] Manual collection from shelves, 3D pile on the counter tray
+- [x] Checkout: exact-match validation, atomic multi-product sale
+- [x] Patience timer and cancellation
+- [x] Queue of up to 3, next customer steps forward
+- [ ] Owner verification on laptop + phone
+
+## Milestone 4 — Day / night & stock ordering
 - Time of day, supplier ordering, purchasing costs.
 - Night atmosphere (the "24 jam" identity).
 
-## Milestone 4 — Content
+## Milestone 5 — Content
 - More products, more shelf types, back room, street outside.
 - Recorded audio if a licensed source becomes available.
 
-## Milestone 5 — Persistence & polish
+## Milestone 6 — Persistence & polish
 - Optional backend/cloud saves (deferred decision).
 - Settings menu, accessibility, localization (ID/EN).
 

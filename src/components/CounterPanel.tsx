@@ -1,30 +1,58 @@
 import { useEffect, useState } from 'react'
 import { PRODUCT_MAP, formatRupiah } from '../game/products'
 import { getState, subscribe } from '../game/state'
+import type { CustomerOrder } from '../game/state'
+import { basketTotal, getBasket, subscribeBasket, compareDelivery } from '../game/serving'
+import type { CheckoutResult } from '../game/ServiceSystem'
 
 interface Props {
+  order: CustomerOrder | null
+  queueLength: number
+  onCheckout: () => CheckoutResult
   onClose: () => void
 }
 
-/** Counter panel: cash, sales log and a quick read of what is running low. */
-export default function CounterPanel({ onClose }: Props) {
+/**
+ * Counter panel: the customer's order, what the shopkeeper has collected,
+ * the match status and the payment action.
+ */
+export default function CounterPanel({ order, queueLength, onCheckout, onClose }: Props) {
   const [, force] = useState(0)
+  const [result, setResult] = useState<CheckoutResult | null>(null)
 
   useEffect(() => subscribe(() => force((n) => n + 1)), [])
+  useEffect(() => subscribeBasket(() => force((n) => n + 1)), [])
 
+  // Only Escape closes the panel here: E is the pay/checkout key at the counter.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Escape' || e.code === 'KeyE') onClose()
+      if (e.code === 'Escape') onClose()
+      if (e.code === 'KeyE' && order && !e.repeat) {
+        setResult(onCheckout())
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, onCheckout, order])
 
   const state = getState()
-  const lowStock = Object.entries(state.fixtures)
-    .flatMap(([fid, shelf]) => Object.entries(shelf).map(([pid, n]) => ({ fid, pid, n })))
+  const basket = getBasket()
+  const comparison = compareDelivery(order?.order ?? [], basket)
+  const basketSum = basketTotal()
+  const patienceRatio = order ? order.patience / order.maxPatience : 0
+  const lowStock = Object.values(state.fixtures)
+    .flatMap((shelf) => Object.entries(shelf).map(([pid, n]) => ({ pid, n })))
     .filter((x) => x.n <= 2)
-    .slice(0, 5)
+    .slice(0, 4)
+
+  const statusText =
+    !order
+      ? 'Tidak ada pelanggan'
+      : comparison.status === 'match'
+        ? 'Pesanan lengkap, siap dibayar'
+        : comparison.status === 'extra'
+          ? 'Ada barang berlebih'
+          : 'Masih kurang'
 
   return (
     <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center p-3 sm:justify-end sm:p-4">
@@ -42,42 +70,134 @@ export default function CounterPanel({ onClose }: Props) {
           </button>
         </div>
 
-        <div className="flex items-baseline justify-between px-4 py-3">
-          <span className="text-[11px] uppercase tracking-wider text-neutral-500">Uang di laci</span>
-          <span className="font-mono text-lg font-bold text-emerald-300">{formatRupiah(state.cash)}</span>
-        </div>
-
-        <div className="border-t border-white/10 px-4 py-3">
-          <div className="mb-2 flex items-center justify-between text-[11px] uppercase tracking-wider text-neutral-500">
-            <span>Riwayat penjualan</span>
-            <span>{state.sales.length}</span>
+        {!order ? (
+          <div className="px-4 py-5 text-sm text-neutral-400">
+            Belum ada pelanggan di depan kasir. Tunggu sebentar, atau isi rak dulu.
           </div>
-          {state.sales.length === 0 ? (
-            <p className="py-3 text-xs text-neutral-500">
-              Belum ada pembeli. Stok rak dan biarkan pelanggan masuk.
-            </p>
-          ) : (
-            <ul className="max-h-48 space-y-1 overflow-y-auto">
-              {state.sales.map((s) => {
-                const p = PRODUCT_MAP[s.productId]
-                return (
-                  <li
-                    key={s.id}
-                    className="flex items-center justify-between rounded border border-white/5 bg-black/20 px-2 py-1.5 text-[12px]"
-                  >
-                    <span className="min-w-0 truncate text-neutral-300">
-                      {p?.brand ?? s.productId} ×{s.qty}
-                      <span className="ml-1 text-neutral-500">· {s.customer}</span>
-                    </span>
-                    <span className="ml-2 shrink-0 font-mono text-emerald-300/90">
-                      +{formatRupiah(s.total)}
-                    </span>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
+        ) : (
+          <>
+            <div className="border-b border-white/10 px-4 py-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-neutral-100">{order.name}</span>
+                <span className="text-[11px] uppercase tracking-wider text-neutral-500">
+                  antre {queueLength}
+                </span>
+              </div>
+              <div className="mt-1.5 mb-1 flex items-center justify-between text-[10px] uppercase tracking-wider text-neutral-500">
+                <span>Kesabaran</span>
+                <span>{Math.max(0, Math.ceil(order.patience))} detik</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className={`h-full rounded-full ${
+                    patienceRatio > 0.5
+                      ? 'bg-emerald-400/80'
+                      : patienceRatio > 0.25
+                        ? 'bg-amber-400/80'
+                        : 'bg-red-500/80'
+                  }`}
+                  style={{ width: `${Math.max(0, patienceRatio * 100)}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="max-h-[46vh] overflow-y-auto px-4 py-3">
+              <div className="mb-2 text-[11px] uppercase tracking-wider text-neutral-500">Pesanan</div>
+              <ul className="space-y-1">
+                {order.order.map((line) => {
+                  const p = PRODUCT_MAP[line.productId]
+                  const have = basket.find((b) => b.productId === line.productId)?.qty ?? 0
+                  const ok = have === line.qty
+                  return (
+                    <li
+                      key={line.productId}
+                      className="flex items-center justify-between rounded border border-white/5 bg-black/25 px-2 py-1.5 text-[12px]"
+                    >
+                      <span className="min-w-0 truncate text-neutral-300">
+                        {p?.brand ?? line.productId}
+                      </span>
+                      <span className="ml-2 shrink-0 font-mono">
+                        <span className={ok ? 'text-emerald-300' : have > 0 ? 'text-amber-300' : 'text-neutral-400'}>
+                          {have}
+                        </span>
+                        <span className="text-neutral-500">/{line.qty}</span>
+                      </span>
+                    </li>
+                  )
+                })}
+              </ul>
+
+              {comparison.extra.length > 0 && (
+                <div className="mt-2 rounded border border-red-400/20 bg-red-500/10 px-2 py-1.5 text-[11px] text-red-200/90">
+                  Berlebih:{' '}
+                  {comparison.extra
+                    .map((l) => `${PRODUCT_MAP[l.productId]?.brand ?? l.productId} ×${l.qty}`)
+                    .join(', ')}
+                </div>
+              )}
+
+              <div className="mt-3 mb-2 flex items-center justify-between text-[11px] uppercase tracking-wider text-neutral-500">
+                <span>Di keranjang</span>
+                <span className="font-mono normal-case text-neutral-300">{formatRupiah(basketSum)}</span>
+              </div>
+              {basket.length === 0 ? (
+                <p className="text-xs text-neutral-500">Belum ada barang. Ambil dari rak dulu.</p>
+              ) : (
+                <ul className="space-y-1">
+                  {basket.map((line) => (
+                    <li
+                      key={line.productId}
+                      className="flex items-center justify-between rounded border border-white/5 bg-black/20 px-2 py-1 text-[12px] text-neutral-300"
+                    >
+                      <span className="truncate">
+                        {PRODUCT_MAP[line.productId]?.brand ?? line.productId}
+                      </span>
+                      <span className="ml-2 font-mono text-neutral-400">×{line.qty}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="border-t border-white/10 px-4 py-3">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="text-neutral-400">Total pesanan</span>
+                <span className="font-mono font-semibold text-neutral-100">{formatRupiah(order.total)}</span>
+              </div>
+              <div
+                className={`mt-1 text-[11px] ${
+                  comparison.status === 'match'
+                    ? 'text-emerald-300'
+                    : comparison.status === 'extra'
+                      ? 'text-red-300'
+                      : 'text-amber-300/90'
+                }`}
+              >
+                {statusText}
+              </div>
+              <button
+                disabled={comparison.status !== 'match'}
+                onClick={() => setResult(onCheckout())}
+                className="mt-2 w-full rounded-md bg-warung-amber px-3 py-2 text-sm font-bold text-black transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-neutral-500"
+              >
+                Bayar · {formatRupiah(order.total)}
+              </button>
+              {result && (
+                <div className={`mt-1.5 text-[11px] ${result.ok ? 'text-emerald-300' : 'text-red-300'}`}>
+                  {result.ok
+                    ? `Pembayaran diterima · +${formatRupiah(result.total)}`
+                    : result.reason === 'incomplete'
+                      ? 'Pesanan belum lengkap.'
+                      : result.reason === 'extra'
+                        ? 'Ada barang berlebih, kembalikan dulu.'
+                        : result.reason === 'not-ready'
+                          ? 'Pelanggan belum siap dilayani.'
+                          : 'Transaksi gagal.'}
+                </div>
+              )}
+            </div>
+          </>
+        )}
 
         {lowStock.length > 0 && (
           <div className="border-t border-white/10 px-4 py-2 text-[11px] text-amber-300/80">
@@ -85,8 +205,9 @@ export default function CounterPanel({ onClose }: Props) {
           </div>
         )}
 
-        <div className="border-t border-white/10 px-4 py-2 text-[10px] text-neutral-500">
-          Pelanggan membayar di sini · tersimpan otomatis
+        <div className="flex items-center justify-between border-t border-white/10 px-4 py-2">
+          <span className="text-[10px] text-neutral-500">Kas · tersimpan otomatis</span>
+          <span className="font-mono text-xs font-bold text-emerald-300">{formatRupiah(state.cash)}</span>
         </div>
       </div>
     </div>
