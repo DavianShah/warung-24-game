@@ -27,6 +27,8 @@ export interface CustomerActor {
   target: THREE.Vector3
   walkTime: number
   idleTime: number
+  /** Personal walking speed, m/s. */
+  speed: number
   /** Queue slot this customer owns (0 = at the counter). */
   slot: number
   leaving: boolean
@@ -44,8 +46,13 @@ export interface CustomerHooks {
   onCancel: (order: CustomerOrder) => void
 }
 
-/** Maximum people in the shop at once (queue included). */
-export const MAX_CUSTOMERS = 3
+/** One customer at a time: a real warung serves whoever is at the counter,
+ * then the next person wanders in a little later. A permanent 3-person queue
+ * read as crowded and fake in playtest screenshots. */
+export const MAX_CUSTOMERS = 1
+/** Random quiet gap between customers, seconds. */
+const GAP_MIN = 7
+const GAP_MAX = 22
 
 /** Seconds a customer waits before giving up, plus per-item extra. */
 const BASE_PATIENCE = 90
@@ -277,7 +284,7 @@ export function buildPerson(shirtColor: number, name: string, seed = 0): {
 export class CustomerSystem {
   private actors: CustomerActor[] = []
   private hooks: CustomerHooks
-  private spawnTimer = 3
+  private spawnTimer = 5
   private nameIndex = 0
   private orderId = 1
   private scene: THREE.Object3D
@@ -294,6 +301,12 @@ export class CustomerSystem {
   constructor(scene: THREE.Object3D, hooks: CustomerHooks) {
     this.scene = scene
     this.hooks = hooks
+    // First customer arrives after a short random wait, not instantly.
+    this.spawnTimer = 3 + this.rand() * 6
+  }
+
+  private scheduleNext(): void {
+    this.spawnTimer = GAP_MIN + this.rand() * (GAP_MAX - GAP_MIN)
   }
 
   /** The customer currently at the front of the queue, if any. */
@@ -340,7 +353,7 @@ export class CustomerSystem {
     const shirt = SHIRT_COLORS[Math.floor(this.rand() * SHIRT_COLORS.length)]
     const name = NAMES[this.nameIndex % NAMES.length]
     const person = buildPerson(shirt, name, this.nameIndex)
-    person.group.position.copy(DOOR_SPOT)
+    person.group.position.set(DOOR_SPOT.x + (this.rand() - 0.5) * 1.6, 0, DOOR_SPOT.z + this.rand() * 0.8)
     this.scene.add(person.group)
 
     const { order, total } = this.makeOrder()
@@ -379,6 +392,7 @@ export class CustomerSystem {
       garment: person.garment,
       target: this.slotPosition(slot),
       walkTime: 0,
+      speed: 0.85 + this.rand() * 0.35,
       idleTime: this.rand() * 10,
       slot,
       leaving: false,
@@ -461,15 +475,19 @@ export class CustomerSystem {
 
   /** Patience of the front customer only ticks down while being served. */
   update(dt: number): void {
-    this.spawnTimer -= dt
-    if (this.spawnTimer <= 0 && this.activeCount < MAX_CUSTOMERS) {
-      this.spawn()
-      this.spawnTimer = 14 + this.rand() * 10
+    // One by one: the timer only runs while the shop is empty, so a new
+    // customer can never arrive while the previous one is still here.
+    if (this.actors.length === 0) {
+      this.spawnTimer -= dt
+      if (this.spawnTimer <= 0) {
+        this.spawn()
+        if (this.actors.length === 0) this.scheduleNext()
+      }
     }
 
     for (const a of this.actors) {
       const pos = a.group.position
-      const step = dt * 1.05
+      const step = dt * a.speed
 
       if (!a.leaving) {
         const arrived = moveToward(pos, a.target, step)
@@ -485,6 +503,8 @@ export class CustomerSystem {
         this.scene.remove(a.group)
         this.actors = this.actors.filter((x) => x !== a)
         this.compactQueue()
+        // Shop is empty now: start the random gap before the next arrival.
+        if (this.actors.length === 0) this.scheduleNext()
       }
 
       // Patience: only the front customer is under pressure.
