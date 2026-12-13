@@ -14,7 +14,6 @@ import {
   boxMesh,
   clipStrip,
   contactShadow,
-  eggTray,
   fillGrid,
   fluorescentTube,
   floorMat,
@@ -31,8 +30,6 @@ import {
 } from './props'
 import {
   cardboardMaterial,
-  cartonMaterial,
-  priceSignMaterial,
   bannerMaterial,
   ceilingMaterial,
   clockMaterial,
@@ -214,26 +211,26 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   group.add(backWall)
 
   // Front wall with the shop opening: two side strips + lintel.
-  const frontStripGeo = new THREE.PlaneGeometry(1.2, H)
+  const frontStripGeo = new THREE.PlaneGeometry(0.3, H)
   for (const sx of [-1, 1]) {
     const strip = new THREE.Mesh(frontStripGeo, wallMaterial())
-    strip.position.set(sx * (W / 2 - 0.6), H / 2, D / 2)
+    strip.position.set(sx * (W / 2 - 0.15), H / 2, D / 2)
     strip.rotation.y = Math.PI
     group.add(strip)
   }
-  const lintel = new THREE.Mesh(new THREE.PlaneGeometry(W - 2.4, 1.0), wallMaterial())
+  const lintel = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.6, 1.0), wallMaterial())
   lintel.position.set(0, H - 0.5, D / 2)
   lintel.rotation.y = Math.PI
   group.add(lintel)
 
   // Rolling shutter, half raised.
-  const shutter = boxMesh(W - 2.4, 0.7, 0.04, metalMaterial())
+  const shutter = boxMesh(W - 0.6, 0.7, 0.04, metalMaterial())
   at(shutter, 0, H - 0.85, D / 2 - 0.05)
   group.add(shutter)
 
   // Threshold strip.
-  const threshold = boxMesh(W - 2.4, 0.02, 0.3, plainMaterial('threshold', 0x6f6a62))
-  at(threshold, 0, 0.02, D / 2 - 0.15)
+  const threshold = boxMesh(0.8, 0.02, 0.3, plainMaterial('threshold', 0x6f6a62))
+  at(threshold, 1.85, 0.02, D / 2 - 0.15) // under the access door
   group.add(threshold)
 
   // ---------------------------------------------------------- exterior shell
@@ -336,8 +333,8 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   // The street/kampung now lives in Environment.ts (houses, road, life,
   // day/night). The shop shell only owns the interior + front opening.
   // Front wall strips block walking through the wall beside the opening.
-  collider(colliders, -1.9, D / 2, 1.2, 0.24)
-  collider(colliders, 1.9, D / 2, 1.2, 0.24)
+  collider(colliders, -2.35, D / 2, 0.3, 0.24)
+  collider(colliders, 2.35, D / 2, 0.3, 0.24)
   // Side/back walls as colliders so the expanded outdoor bounds stay honest.
   collider(colliders, -W / 2 - 0.1, 0, 0.2, D)
   collider(colliders, W / 2 + 0.1, 0, 0.2, D)
@@ -392,10 +389,10 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   }
 
   // ------------------------------------------------- everyday warung stock
-  // Gallon water stacked by the fridge (galon isi ulang).
+  // Gallon water stacked beside the outdoor kulkas (galon isi ulang).
   for (let i = 0; i < 3; i++) {
     const galon = gallonWater(i < 2)
-    at(galon, W / 2 - 0.28, 0, 0.55 - i * 0.34)
+    at(galon, 3.55, 0, 4.7 + i * 0.34)
     group.add(galon)
   }
 
@@ -416,13 +413,13 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   // Plastic baskets stacked by the entrance (for shoppers).
   for (let i = 0; i < 3; i++) {
     const basket = plasticBasket(i === 1 ? 0x3a7fc4 : 0xd44a3a)
-    at(basket, 1.75, 0.03 + i * 0.13, D / 2 - 0.55)
+    at(basket, 2.12, 0.03 + i * 0.13, 2.75)
     basket.rotation.y = 0.15
     group.add(basket)
   }
 
   // Woven mat in front of the counter.
-  group.add(at(floorMat(1.3, 0.8), -1.3, 0, 2.35))
+  group.add(at(floorMat(1.3, 0.8), -0.45, 0, 2.9))
 
   // Hanging shampoo / soap sachet strips on the right wall.
   const soapStrip = clipStrip([0xe46fa0, 0x3f8fd6, 0xf5b942, 0x4f8f4a], 5)
@@ -446,7 +443,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   fanHead.rotation.x = Math.PI / 2
   at(fanHead, 0, 0.16, 0.02)
   deskFan.add(fanHead)
-  at(deskFan, -2.05, 0.95, 2.85)
+  at(deskFan, -2.05, 1.19, 3.85)
   deskFan.rotation.y = -0.4
   group.add(deskFan)
 
@@ -457,35 +454,49 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   group.add(cal2)
 
   // -------------------------------------------------------------- fridge
+  // Kulkas outside at the front-right corner, beside the access door,
+  // glass facing the street like a real warung drink fridge.
   const fridge = buildFridge(stock['kulkas']?.['air-mineral'] ?? 0, slots)
-  at(fridge, W / 2 - 0.42, 0, 1.7)
-  fridge.rotation.y = -Math.PI / 2
+  at(fridge, 2.95, 0, 4.85)
   group.add(fridge)
   markInteractable(fridge, { id: 'kulkas', kind: 'fridge', label: 'Kulkas Minuman' })
   pendingColliders.push(fridge)
   interactables.push(fridge)
-  group.add(at(contactShadow(0.9, 1.3), W / 2 - 0.45, 0, 1.7))
+  group.add(at(contactShadow(0.9, 0.8), 2.95, 0, 4.85))
 
-  // ----------------------------------------------------- display counter
-  const etalase = buildDisplayCounter(shelfFixtures[2].id, stock[shelfFixtures[2].id] ?? {}, slots)
-  at(etalase, 0.7, 0, 2.2)
-  group.add(etalase)
-  markInteractable(etalase, { id: shelfFixtures[2].id, kind: 'shelf', label: shelfFixtures[2].label })
-  pendingColliders.push(etalase)
-  interactables.push(etalase)
-  group.add(at(contactShadow(1.7, 0.9), 0.7, 0, 2.2))
+  // ------------------------------------------------- etalase row = counter
+  // One continuous row of three glass cases across the front; customers
+  // order from outside across it. Centre segment is the kasir, side
+  // segments are the etalase fixture. Access door gap at x 1.55-2.20.
+  const segmentXs = [-1.72, -0.45, 0.82]
+  segmentXs.forEach((sx, i) => {
+    const segment = buildDisplayCounter(
+      shelfFixtures[2].id,
+      i === 0 ? (stock[shelfFixtures[2].id] ?? {}) : {},
+      slots,
+      i === 0,
+    )
+    at(segment, sx, 0, 3.875)
+    group.add(segment)
+    if (i === 1) {
+      markInteractable(segment, { id: 'kasir', kind: 'counter', label: 'Kasir' })
+    } else {
+      markInteractable(segment, { id: shelfFixtures[2].id, kind: 'shelf', label: shelfFixtures[2].label })
+    }
+    pendingColliders.push(segment)
+    interactables.push(segment)
+  })
+  group.add(at(contactShadow(3.9, 0.8), -0.45, 0, 3.875))
+  // Cash register on the kasir segment.
+  const register = boxMesh(0.3, 0.18, 0.24, darkMetalMaterial())
+  at(register, -0.85, 1.28, 3.7)
+  group.add(register)
+  const regScreen = boxMesh(0.2, 0.08, 0.02, plainMaterial('screen', 0x9ff5c4))
+  at(regScreen, -0.85, 1.34, 3.83)
+  group.add(regScreen)
 
-  // ------------------------------------------------------ checkout counter
-  const counter = buildCheckoutCounter()
-  at(counter, -1.5, 0, 3.0)
-  counter.rotation.y = 0.25
-  group.add(counter)
-  markInteractable(counter, { id: 'kasir', kind: 'counter', label: 'Meja Kasir' })
-  pendingColliders.push(counter)
-  interactables.push(counter)
-
-  // Tray on the shopkeeper's side of the counter: delivered products are
-  // placed here as real 3D models, so the customer can see the goods.
+  // Tray on top of the etalase: delivered products are placed here as real
+  // 3D models, so the customer can see the goods across the glass.
   const counterTray = new THREE.Group()
   const trayBoard = boxMesh(0.55, 0.015, 0.32, plainMaterial('tray', 0x4a4a48))
   at(trayBoard, 0, 0.008, 0)
@@ -493,10 +504,8 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const trayRim = boxMesh(0.55, 0.03, 0.02, plainMaterial('tray-rim', 0x2f2f2e))
   at(trayRim, 0, 0.02, -0.16)
   counterTray.add(trayRim)
-  at(counterTray, -1.95, 0.925, 2.95)
-  counterTray.rotation.y = 0.25
+  at(counterTray, -0.3, 1.19, 3.8)
   group.add(counterTray)
-  group.add(at(contactShadow(1.6, 0.9), -1.5, 0, 3.0))
 
   // ---------------------------------------------------------- cardboard boxes
   const boxStack = new THREE.Group()
@@ -545,7 +554,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
 
   // Hand-painted "BUKA 24 JAM" sign, lit, above the checkout counter.
   const neon = poster(1.3, 0.65, neonSignMaterial())
-  at(neon, -1.5, 2.1, D / 2 - 0.06)
+  at(neon, -0.45, 2.1, D / 2 - 0.06)
   neon.rotation.y = Math.PI
   group.add(neon)
 
@@ -603,7 +612,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     at(leg, sx * 0.13, 0.21, sz * 0.13)
     stool.add(leg)
   }
-  at(stool, -1.9, 0, 2.3)
+  at(stool, -1.95, 0, 3.0)
   group.add(stool)
 
   // Ceiling fan, lazily spinning: the sound of every warung in Indonesia.
@@ -646,7 +655,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
       cigRack.add(pack)
     }
   }
-  at(cigRack, -1.5, 1.35, D / 2 - 0.12)
+  at(cigRack, -1.72, 1.35, D / 2 - 0.12)
   cigRack.rotation.y = Math.PI
   group.add(cigRack)
 
@@ -658,7 +667,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const calCards = boxMesh(0.18, 0.08, 0.1, plainMaterial('cal-cards', 0xf2ecdc))
   at(calCards, 0, 0.07, 0)
   flipCal.add(calCards)
-  at(flipCal, -2.0, 0.95, 2.7)
+  at(flipCal, -1.55, 1.19, 3.7)
   group.add(flipCal)
 
   // Door bell hung over the entrance (rings when a customer comes in).
@@ -692,8 +701,8 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
 
   // Plastic chairs outside, where customers wait / neighbours nongkrong.
   for (const [x, z, ry, color] of [
-    [1.85, D / 2 + 0.75, -0.4, 0xc93a2e],
-    [2.35, D / 2 + 0.55, -0.9, 0x2e7fc2],
+    [-1.95, D / 2 + 0.85, -0.4, 0xc93a2e],
+    [-2.45, D / 2 + 0.6, -0.9, 0x2e7fc2],
   ] as const) {
     const chair = new THREE.Group()
     const mat = plainMaterial(`chair-${color}`, color)
@@ -745,7 +754,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     [0x8a4a1f, 'kopi-sachet'], [0xe46fa0, 'sabun'], [0x29a7e0, 'deterjen'],
   ]
   const bunchSpots: [number, number][] = [
-    [-1.7, 3.6], [-0.55, 3.9], [0.65, 3.7], [1.75, 3.9], [-1.9, 1.9], [1.95, 2.2],
+    [-1.9, 3.75], [-1.15, 3.95], [-0.4, 3.7], [0.35, 3.95], [1.05, 3.75], [1.85, 3.95],
   ]
   bunchSpots.forEach(([bx, bz], bi) => {
     const [color, pid] = bunchColors[bi % bunchColors.length]
@@ -785,48 +794,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     void color
   })
 
-  // Carton wall: printed drink/noodle cartons stacked as furniture along the
-  // front, fictional brands, big type facing the street.
-  const cartonDefs: [string, string, string][] = [
-    ['GAQWAT', '#1565a8', 'ISI TETAP 48 CUP'],
-    ['DODONMI', '#c21807', '40 BUNGKUS'],
-    ['KOPI NGEBUT', '#6b3a1f', '10 RENCENG'],
-    ['TEH MELATI', '#1e7a4f', '24 BOTOL'],
-  ]
-  const cartonSpots: [number, number, number][] = [
-    [1.55, 0, 3.85], [2.05, 0, 3.8], [1.8, 0.42, 3.82],
-    [-2.05, 0, 3.9], [-2.05, 0.42, 3.88], [1.55, 0.84, 3.85],
-  ]
-  cartonSpots.forEach(([cx, cy, cz], i) => {
-    const [brand, color, sub] = cartonDefs[i % cartonDefs.length]
-    const carton = boxMesh(0.46, 0.4, 0.36, cardboardMaterial())
-    at(carton, cx, cy + 0.2, cz)
-    carton.rotation.y = (i % 3 - 1) * 0.06
-    group.add(carton)
-    pendingColliders.push(carton)
-    const label = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.44, 0.34),
-      cartonMaterial(brand, color, sub),
-    )
-    at(label, cx, cy + 0.2, cz + 0.185)
-    label.rotation.y = carton.rotation.y
-    group.add(label)
-  })
-
-  // Rice bins with handwritten price signs beside the counter.
-  for (const [rx, price] of [[0.15, '15.000'], [0.75, '16.000']] as const) {
-    const bin = boxMesh(0.52, 0.62, 0.5, plainMaterial('rice-bin', 0xd9d4c8))
-    at(bin, rx, 0.31, 3.55)
-    group.add(bin)
-    pendingColliders.push(bin)
-    const rice = boxMesh(0.46, 0.06, 0.44, plainMaterial('rice-top', 0xf3ead2))
-    at(rice, rx, 0.63, 3.55)
-    group.add(rice)
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), priceSignMaterial(price))
-    at(sign, rx, 0.42, 3.81)
-    group.add(sign)
-  }
-
   // Cigarette-pack grid inside the etalase front: rows of tiny fictional
   // packs, the colour-blocked wall every warung counter has.
   const cigColors = [0xc93a2e, 0xf7efd8, 0x1e7a4f, 0x2e4a8a, 0xf5b921]
@@ -843,9 +810,9 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         m.makeTranslation(
-          0.18 + ci * 0.24 + col * 0.035,
+          0.42 + ci * 0.16 + col * 0.028,
           0.88 + row * 0.1,
-          2.56,
+          4.12,
         )
         inst.setMatrixAt(idx++, m)
       }
@@ -854,51 +821,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     inst.frustumCulled = false
     group.add(inst)
   })
-
-  // ------------------------------------------------------- v3: kill the empty
-  // The room is 5x9 m and read as a warehouse. Fill the middle and back so
-  // every sightline hits stock: centre gondola, back-wall cubbies, floor
-  // piles, ceiling beams with more hanging rows.
-  const gondola = new THREE.Group()
-  for (const side of [-1, 1]) {
-    const unit = shelfUnit(2.6, 1.55, 0.34, 4, plainMaterial('shelf-green-dark', 0x14532d), plainMaterial('shelf-green', 0x1e7a4f))
-    at(unit, 0, 0, side * 0.19)
-    if (side < 0) unit.rotation.y = Math.PI
-    gondola.add(unit)
-    // Horizontal piles per level: stacked packets, colour-blocked by row.
-    const pilePids = ['mie-instan', 'biskuit', 'keripik', 'kopi-sachet']
-    pilePids.forEach((pid, level) => {
-      const y = 0.16 + level * 0.42
-      const inst = new THREE.InstancedMesh(
-        new THREE.BoxGeometry(0.17, 0.045, 0.24),
-        productMaterial(PRODUCT_MAP[pid]),
-        36,
-      )
-      const m = new THREE.Matrix4()
-      const q = new THREE.Quaternion()
-      const e = new THREE.Euler()
-      let idx = 0
-      for (let col = 0; col < 9; col++) {
-        for (let stack = 0; stack < 4; stack++) {
-          e.set(0, (side > 0 ? 0 : Math.PI) + ((col + stack) % 3 - 1) * 0.05, 0)
-          q.setFromEuler(e)
-          m.compose(
-            new THREE.Vector3(-1.12 + col * 0.28, y + stack * 0.048, side * 0.36),
-            q,
-            new THREE.Vector3(1, 1, 1),
-          )
-          inst.setMatrixAt(idx++, m)
-        }
-      }
-      inst.instanceMatrix.needsUpdate = true
-      inst.frustumCulled = false
-      gondola.add(inst)
-    })
-  }
-  at(gondola, -0.55, 0, -1.15)
-  gondola.rotation.y = Math.PI / 2
-  group.add(gondola)
-  pendingColliders.push(gondola)
 
   // Back-wall cubbies flanking the curtained door, packed with piles.
   for (const bx of [-1.65, 1.65]) {
@@ -934,29 +856,6 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
       at(strip, hx, H - 0.32, bz)
       group.add(strip)
     }
-  }
-
-  // Floor stock everywhere a real warung would put it: gallon rows, crate
-  // stacks, sack piles along both walls.
-  for (let i = 0; i < 4; i++) {
-    const galon = gallonWater(i % 2 === 0)
-    at(galon, -W / 2 + 0.32, 0, 0.9 + i * 0.36)
-    group.add(galon)
-  }
-  for (const [cx, cz, color] of [[1.95, -3.4, 0xc93a2e], [1.95, -2.85, 0x2e7fc2], [-1.95, 2.9, 0x2ea84f]] as const) {
-    for (let i = 0; i < 3; i++) {
-      const crate = boxMesh(0.52, 0.3, 0.4, plainMaterial(`crate-${color}`, color))
-      at(crate, cx, 0.15 + i * 0.31, cz)
-      crate.rotation.y = (i - 1) * 0.07
-      group.add(crate)
-    }
-    pendingColliders.push(at(boxMesh(0.52, 0.95, 0.4, invisibleMaterial()), cx, 0.48, cz))
-    group.add(pendingColliders[pendingColliders.length - 1])
-  }
-  for (let i = 0; i < 3; i++) {
-    const sack = riceSack(productMaterial(PRODUCT_MAP['beras']))
-    at(sack, -1.7 + i * 0.55, 0, -3.55)
-    group.add(sack)
   }
 
   // ----------------------------------------------------------------- lights
@@ -1143,10 +1042,15 @@ function buildFridge(bottles: number, slots: Map<string, ProductSlots>): THREE.G
   return group
 }
 
-function buildDisplayCounter(fixtureId: string, stock: ShelfStock, slots: Map<string, ProductSlots>): THREE.Group {
+function buildDisplayCounter(
+  fixtureId: string,
+  stock: ShelfStock,
+  slots: Map<string, ProductSlots>,
+  withSlots = true,
+): THREE.Group {
   const group = new THREE.Group()
-  const w = 1.6
-  const d = 0.8
+  const w = 1.27
+  const d = 0.65
 
   const base = boxMesh(w, 0.75, d, counterMaterial())
   at(base, 0, 0.375, 0)
@@ -1167,11 +1071,11 @@ function buildDisplayCounter(fixtureId: string, stock: ShelfStock, slots: Map<st
   // Products inside the glass case, one persistent slot per product.
   const fixture = FIXTURES.find((f) => f.id === fixtureId)
   let slotIndex = 0
-  for (const pid of fixture?.products ?? []) {
+  for (const pid of withSlots ? (fixture?.products ?? []) : []) {
     const product = PRODUCT_MAP[pid]
     if (!product) continue
     const slot = makeSlots(group, pid, 12, 6, 0.09, 0.06, 0.8, product.kind === 'bottle' ? 'bottle' : 'packet')
-    at(slot.mesh, -0.5 + slotIndex * 0.5, 0, 0)
+    at(slot.mesh, -0.4 + slotIndex * 0.4, 0, 0)
     slot.sync(stock[pid] ?? 0)
     slots.set(`${fixtureId}::${pid}`, slot)
     slotIndex++
@@ -1180,43 +1084,3 @@ function buildDisplayCounter(fixtureId: string, stock: ShelfStock, slots: Map<st
   return group
 }
 
-function buildCheckoutCounter(): THREE.Group {
-  const group = new THREE.Group()
-  const w = 1.5
-  const h = 0.9
-  const d = 0.75
-
-  const base = boxMesh(w, h, d, woodMaterial())
-  at(base, 0, h / 2, 0)
-  group.add(base)
-
-  const top = boxMesh(w + 0.08, 0.05, d + 0.08, counterTopMaterial())
-  at(top, 0, h + 0.025, 0)
-  group.add(top)
-
-  // Old cash register / calculator.
-  const register = boxMesh(0.3, 0.18, 0.24, darkMetalMaterial())
-  at(register, -0.35, h + 0.14, 0)
-  group.add(register)
-  const screen = boxMesh(0.2, 0.08, 0.02, plainMaterial('screen', 0x9ff5c4))
-  at(screen, -0.35, h + 0.2, 0.13)
-  group.add(screen)
-
-  // Plastic bag roll hanging.
-  const bagMat = plainMaterial('bag', 0xe8e6e0)
-  const bag = boxMesh(0.18, 0.28, 0.02, bagMat)
-  at(bag, 0.4, h - 0.18, d / 2 + 0.02)
-  group.add(bag)
-
-  // Nail + string.
-  const nail = boxMesh(0.02, 0.02, 0.02, darkMetalMaterial())
-  at(nail, 0.4, h - 0.02, d / 2 + 0.03)
-  group.add(nail)
-
-  // Egg tray on the corner of the counter.
-  const eggs = eggTray(8)
-  at(eggs, 0.35, h + 0.05, -0.15)
-  group.add(eggs)
-
-  return group
-}

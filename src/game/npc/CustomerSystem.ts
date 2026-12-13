@@ -61,10 +61,10 @@ const NAMES = ['Pak Hasan', 'Bu Siti', 'Mas Arif', 'Bu Yuli', 'Pak Rohim', 'Dik 
 
 const SHIRT_COLORS = [0x3a6fb4, 0xb44a3a, 0x4f8f6a, 0xd9a441, 0x8a5ab4, 0xd97a8a]
 
-/** Queue positions, in front of the counter, customer side (z > counter). */
-const COUNTER_SPOT = new THREE.Vector3(-0.9, 0, 4.1)
-const QUEUE_SPACING = 0.75
-const DOOR_SPOT = new THREE.Vector3(0, 0, 4.6)
+/** Queue positions OUTSIDE the etalase row, ordering across the glass. */
+const COUNTER_SPOT = new THREE.Vector3(-0.45, 0, 4.85)
+const QUEUE_SPACING = 0.8
+const DOOR_SPOT = new THREE.Vector3(-0.45, 0, 5.7)
 
 const SKIN_TONES = ['#c98e64', '#b57a4e', '#a06a42', '#d29c72']
 const HIJAB_COLORS = ['#7a4a8a', '#2e7f86', '#c95a7a', '#3a6fb4', '#8a6a2e']
@@ -354,7 +354,7 @@ export class CustomerSystem {
     const shirt = SHIRT_COLORS[Math.floor(this.rand() * SHIRT_COLORS.length)]
     const name = NAMES[this.nameIndex % NAMES.length]
     const person = buildPerson(shirt, name, this.nameIndex)
-    person.group.position.set(DOOR_SPOT.x + (this.rand() - 0.5) * 1.6, 0, DOOR_SPOT.z + this.rand() * 0.8)
+    person.group.position.set(DOOR_SPOT.x + (this.rand() - 0.5) * 2.4, 0, DOOR_SPOT.z + this.rand() * 0.6)
     this.scene.add(person.group)
 
     const { order, total } = this.makeOrder()
@@ -498,7 +498,7 @@ export class CustomerSystem {
             this.notifyFront()
           }
           // Face the shopkeeper (toward the counter, -z side).
-          a.group.rotation.y = Math.atan2(COUNTER_SPOT.x - pos.x, 3.0 - pos.z)
+          a.group.rotation.y = Math.atan2(COUNTER_SPOT.x - pos.x, 3.875 - pos.z)
         }
       } else if (moveToward(pos, a.target, step)) {
         this.scene.remove(a.group)
@@ -561,7 +561,7 @@ export class CustomerSystem {
 
   private startLeaving(a: CustomerActor): void {
     a.leaving = true
-    a.target.set(DOOR_SPOT.x, 0, 6.4)
+    a.target.set(DOOR_SPOT.x + (this.rand() - 0.5) * 2, 0, 6.6)
     if (a.order.phase !== 'CANCELLED' && a.order.phase !== 'COMPLETED') {
       a.order.phase = 'LEAVING'
     }

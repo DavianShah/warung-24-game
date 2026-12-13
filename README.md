@@ -146,3 +146,11 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
 - Customers now come one by one: the next arrival is scheduled only after
   the previous customer has fully left, with a random 7-22 s quiet gap
   (first customer after 3-9 s). Arrival position and walking speed vary.
+
+### Shop layout (classic warung Madura)
+- Continuous etalase row across the front serves as the counter (centre
+  segment = kasir); customers order from outside across the glass.
+- Narrow access door at the right end of the row; kulkas outside at the
+  front-right corner beside the door, glass facing the street.
+- Shelves tidy along side/back walls, clear aisle, no centre gondola or
+  floor clutter. Player spawns behind the etalase facing the customer.
