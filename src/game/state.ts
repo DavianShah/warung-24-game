@@ -209,34 +209,20 @@ export function refillShelf(fixtureId: string, productId: string, amount: number
 let saleId = 1
 
 /**
- * Complete a multi-product sale atomically: validate every line against the
- * shelves first, then apply all changes in one update. If anything is short,
- * nothing changes at all, so a double click can never duplicate a sale or
- * push stock negative. Returns the sale records, or null when it failed.
+ * Record a completed sale and add the money.
+ *
+ * The goods were already taken off the shelves when the player picked them
+ * up (takeFromShelf), so this must NOT remove stock again: doing so failed
+ * the sale whenever the shelf was nearly empty, even with a perfect order.
+ * Stock is therefore never validated here; the caller validates the carried
+ * goods against the order.
  */
-export function sellOrder(
-  lines: { productId: string; qty: number }[],
-  customer: string,
-): SaleRecord[] | null {
+export function recordSale(lines: OrderLine[], customer: string): SaleRecord[] | null {
   if (lines.length === 0) return null
-
-  // 1. Validate against the current state without touching it.
-  const shelfCopy: Record<string, ShelfStock> = {}
-  for (const f of FIXTURES) shelfCopy[f.id] = { ...(state.fixtures[f.id] ?? {}) }
   const records: SaleRecord[] = []
   for (const line of lines) {
     const product = PRODUCTS.find((p) => p.id === line.productId)
     if (!product || line.qty <= 0) return null
-    let remaining = line.qty
-    for (const f of FIXTURES) {
-      const available = shelfCopy[f.id][line.productId] ?? 0
-      if (available <= 0) continue
-      const take = Math.min(available, remaining)
-      shelfCopy[f.id][line.productId] = available - take
-      remaining -= take
-      if (remaining === 0) break
-    }
-    if (remaining > 0) return null
     records.push({
       id: saleId++,
       productId: line.productId,
@@ -247,20 +233,8 @@ export function sellOrder(
     })
   }
 
-  // 2. Apply everything in one update (listeners see one consistent state).
   const total = records.reduce((sum, r) => sum + r.total, 0)
   update((draft) => {
-    for (const line of lines) {
-      let remaining = line.qty
-      for (const f of FIXTURES) {
-        const available = draft.fixtures[f.id][line.productId] ?? 0
-        if (available <= 0) continue
-        const take = Math.min(available, remaining)
-        draft.fixtures[f.id][line.productId] = available - take
-        remaining -= take
-        if (remaining === 0) break
-      }
-    }
     draft.cash += total
     draft.sales = [...records.slice().reverse(), ...draft.sales].slice(0, 20)
   })

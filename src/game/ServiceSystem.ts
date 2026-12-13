@@ -6,7 +6,7 @@
  */
 
 import type { CustomerOrder } from './state'
-import { sellOrder } from './state'
+import { recordSale } from './state'
 import { clearBasket, compareDelivery, getBasket } from './serving'
 import type { CustomerSystem } from './npc/CustomerSystem'
 
@@ -67,7 +67,7 @@ export class ServiceSystem {
     if (status.status === 'extra') return { ok: false, reason: 'extra' }
 
     const lines = getBasket()
-    const records = sellOrder(lines, order.name)
+    const records = recordSale(lines, order.name)
     if (!records) return { ok: false, reason: 'stock' }
 
     const total = records.reduce((sum, r) => sum + r.total, 0)
