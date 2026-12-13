@@ -13,6 +13,7 @@ import { PRODUCT_MAP, PRODUCTS } from '../products'
 import type { CustomerOrder, OrderLine } from '../state'
 import { totalShelfStock } from '../state'
 import { bubbleTexture } from '../world/props'
+import { clothingTexture, faceTexture } from '../world/textures'
 
 export interface CustomerActor {
   order: CustomerOrder
@@ -50,15 +51,34 @@ const BASE_PATIENCE = 90
 const NAMES = ['Pak Hasan', 'Bu Siti', 'Mas Arif', 'Bu Yuli', 'Pak Rohim', 'Dik Fajar', 'Bu Ningsih', 'Pak Toha']
 
 const SHIRT_COLORS = [0x3a6fb4, 0xb44a3a, 0x4f8f6a, 0xd9a441, 0x8a5ab4, 0xd97a8a]
-const SKIN = 0xb98a5e
-const PANTS = 0x2f3438
 
 /** Queue positions, in front of the counter, customer side (z > counter). */
 const COUNTER_SPOT = new THREE.Vector3(-0.9, 0, 4.1)
 const QUEUE_SPACING = 0.75
 const DOOR_SPOT = new THREE.Vector3(0, 0, 4.6)
 
-function buildPerson(shirtColor: number, name: string): {
+const SKIN_TONES = ['#c98e64', '#b57a4e', '#a06a42', '#d29c72']
+const HIJAB_COLORS = ['#7a4a8a', '#2e7f86', '#c95a7a', '#3a6fb4', '#8a6a2e']
+const DASTER_COLORS: [string, string][] = [
+  ['#7a3a5e', '#f2b8c6'], ['#2e6b5e', '#f7d34a'], ['#8a4a2e', '#f2d8a8'], ['#3a4a8a', '#a8c8f2'],
+]
+const SARUNG_COLORS: [string, string][] = [
+  ['#2e5e4a', '#173a2c'], ['#5e2e3a', '#381a22'], ['#2e3a6b', '#1a2244'], ['#6b4a1f', '#45300f'],
+]
+
+function hex(n: number): string {
+  return `#${n.toString(16).padStart(6, '0')}`
+}
+
+/**
+ * A daily Indonesian person, procedural but proportioned and dressed from
+ * real life: ibu in hijab + daster with a tote bag, bapak in peci + baju
+ * koko/batik + sarung plaid, mas in tee/hoodie + jeans + cap, dik in school
+ * uniform. Painted face texture, skin-tone variation, sandals. No external
+ * 3D asset: licensing and mobile weight ruled that out, so the realism
+ * comes from proportion, cloth patterns and faces.
+ */
+export function buildPerson(shirtColor: number, name: string, seed = 0): {
   group: THREE.Group
   legs: THREE.Object3D[]
   arms: THREE.Object3D[]
@@ -66,67 +86,172 @@ function buildPerson(shirtColor: number, name: string): {
   head: THREE.Object3D
 } {
   const group = new THREE.Group()
-  const shirt = new THREE.MeshLambertMaterial({ color: shirtColor })
-  const skin = new THREE.MeshLambertMaterial({ color: SKIN })
-  const pants = new THREE.MeshLambertMaterial({ color: PANTS })
+  const kind = name.startsWith('Bu') ? 'ibu' : name.startsWith('Pak') ? 'bapak' : name.startsWith('Dik') ? 'dik' : 'mas'
+  const skinTone = SKIN_TONES[Math.abs(seed + name.length) % SKIN_TONES.length]
+  const skin = new THREE.MeshLambertMaterial({ color: new THREE.Color(skinTone) })
+  const faceVariant = kind === 'bapak' ? 2 : kind === 'ibu' ? 0 : 1
 
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.2), shirt)
-  torso.position.y = 1.05
-  group.add(torso)
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.22, 0.2), skin)
-  head.position.y = 1.37
-  group.add(head)
-
-  // Headwear by archetype, not one peci for everybody: Bu = hijab drape,
-  // Pak = peci, Mas/Dik = cap with a brim. Silhouette reads at PSX res.
-  const dark = new THREE.MeshLambertMaterial({ color: 0x1a1a1a })
-  if (name.startsWith('Bu')) {
-    const hijab = new THREE.Mesh(
-      new THREE.BoxGeometry(0.26, 0.34, 0.26),
-      new THREE.MeshLambertMaterial({ color: shirtColor }),
-    )
-    hijab.position.y = 1.34
-    group.add(hijab)
-    const face = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.02), skin)
-    face.position.set(0, 1.37, 0.12)
-    group.add(face)
-  } else if (name.startsWith('Pak')) {
-    const peci = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.09, 0.21), dark)
-    peci.position.y = 1.52
-    group.add(peci)
+  // Torso cloth by archetype.
+  let torsoMat: THREE.Material
+  if (kind === 'ibu') {
+    const [base, accent] = DASTER_COLORS[Math.abs(seed) % DASTER_COLORS.length]
+    torsoMat = new THREE.MeshLambertMaterial({ map: clothingTexture('daster', base, accent) })
+  } else if (kind === 'bapak') {
+    torsoMat = new THREE.MeshLambertMaterial({
+      map: clothingTexture(seed % 2 ? 'batik' : 'plain', seed % 2 ? '#6b4a2e' : '#e8e2d2', '#d9b23a'),
+    })
+  } else if (kind === 'dik') {
+    torsoMat = new THREE.MeshLambertMaterial({ map: clothingTexture('plain', '#f2f2ee', '#cccccc') })
   } else {
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.22), dark)
-    cap.position.y = 1.5
-    group.add(cap)
-    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.02, 0.12), dark)
-    brim.position.set(0, 1.47, 0.16)
-    group.add(brim)
+    torsoMat = new THREE.MeshLambertMaterial({ map: clothingTexture('plain', hex(shirtColor), '#ffffff') })
   }
 
+  // Torso: tapered cylinder reads as shoulders-to-waist, not a crate.
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.185, 0.56, 10), torsoMat)
+  torso.scale.z = 0.72
+  torso.position.y = 1.08
+  group.add(torso)
+  const shoulders = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), torsoMat)
+  shoulders.scale.set(1.15, 0.55, 0.75)
+  shoulders.position.y = 1.34
+  group.add(shoulders)
+
+  // Neck + head with painted face on the front.
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.09, 8), skin)
+  neck.position.y = 1.42
+  group.add(neck)
+  const headGroup = new THREE.Group()
+  headGroup.position.y = 1.56
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 12), skin)
+  head.scale.set(0.92, 1.08, 0.98)
+  headGroup.add(head)
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.17, 0.19),
+    new THREE.MeshLambertMaterial({ map: faceTexture(skinTone, faceVariant), transparent: true, alphaTest: 0.4 }),
+  )
+  face.position.set(0, -0.005, 0.108)
+  headGroup.add(face)
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.016, 0.04, 6), skin)
+  nose.rotation.x = Math.PI / 2.4
+  nose.position.set(0, -0.02, 0.12)
+  headGroup.add(nose)
+  group.add(headGroup)
+
+  const dark = new THREE.MeshLambertMaterial({ color: 0x1c1712 })
+  if (kind === 'ibu') {
+    // Hijab: cap over the head plus a drape to the shoulders, face open.
+    const hijabMat = new THREE.MeshLambertMaterial({
+      color: new THREE.Color(HIJAB_COLORS[Math.abs(seed + 1) % HIJAB_COLORS.length]),
+    })
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.128, 14, 12), hijabMat)
+    cap.scale.set(0.98, 1.12, 1.04)
+    cap.position.set(0, 0.012, -0.018)
+    headGroup.add(cap)
+    const drape = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.21, 0.34, 10, 1, true), hijabMat)
+    drape.position.set(0, -0.2, -0.02)
+    headGroup.add(drape)
+    // Long daster skirt to the ankles.
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.24, 0.72, 10), torsoMat)
+    skirt.position.y = 0.46
+    group.add(skirt)
+    // Tote / plastic shopping bag in one hand.
+    const bag = new THREE.Mesh(
+      new THREE.BoxGeometry(0.2, 0.26, 0.08),
+      new THREE.MeshLambertMaterial({ color: 0xe8e2d2 }),
+    )
+    bag.position.set(0.3, 0.62, 0.05)
+    group.add(bag)
+  } else if (kind === 'bapak') {
+    const peci = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.09, 12), dark)
+    peci.position.y = 0.115
+    headGroup.add(peci)
+    // Sarung plaid wrapped over the legs.
+    const [base, accent] = SARUNG_COLORS[Math.abs(seed) % SARUNG_COLORS.length]
+    const sarung = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.19, 0.165, 0.62, 10),
+      new THREE.MeshLambertMaterial({ map: clothingTexture('sarung', base, accent) }),
+    )
+    sarung.position.y = 0.52
+    group.add(sarung)
+  } else if (kind === 'dik') {
+    // School cap + red tie stripe.
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.06, 12),
+      new THREE.MeshLambertMaterial({ color: 0xb52e22 }))
+    cap.position.y = 0.105
+    headGroup.add(cap)
+    const brim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 0.1),
+      new THREE.MeshLambertMaterial({ color: 0xb52e22 }))
+    brim.position.set(0, 0.08, 0.14)
+    headGroup.add(brim)
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.3, 0.012),
+      new THREE.MeshLambertMaterial({ color: 0xb52e22 }))
+    tie.position.set(0, 1.18, 0.135)
+    group.add(tie)
+    group.scale.setScalar(0.82)
+  } else {
+    // Mas: hair cap + baseball cap backwards sometimes.
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), dark)
+    hair.scale.set(0.95, 0.82, 1)
+    hair.position.set(0, 0.045, -0.015)
+    headGroup.add(hair)
+    if (seed % 2 === 0) {
+      const capMat = new THREE.MeshLambertMaterial({ color: shirtColor })
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.124, 0.06, 12), capMat)
+      cap.position.y = 0.1
+      headGroup.add(cap)
+      const brim = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.015, 0.11), capMat)
+      brim.position.set(0, 0.075, 0.145)
+      headGroup.add(brim)
+    }
+  }
+
+  // Legs with trousers/shorts, skin ankles and sandals (sendal jepit).
+  const legMat = new THREE.MeshLambertMaterial({
+    color: kind === 'dik' ? 0xb52e22 : kind === 'mas' ? 0x33455e : 0x3a3f45,
+  })
   const legs: THREE.Object3D[] = []
   for (const sx of [-1, 1]) {
     const pivot = new THREE.Group()
-    pivot.position.set(sx * 0.09, 0.84, 0)
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.14), pants)
-    leg.position.y = -0.4
+    pivot.position.set(sx * 0.085, 0.82, 0)
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.045, 0.72, 8),
+      kind === 'ibu' || kind === 'bapak' ? skin : legMat)
+    leg.position.y = -0.38
     pivot.add(leg)
+    const sandal = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.025, 0.22),
+      new THREE.MeshLambertMaterial({ color: sx > 0 ? 0x2e7fc2 : 0x2e7fc2 }))
+    sandal.position.set(0, -0.795, 0.045)
+    pivot.add(sandal)
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.035, 0.17), skin)
+    foot.position.set(0, -0.765, 0.035)
+    pivot.add(foot)
     group.add(pivot)
     legs.push(pivot)
   }
 
+  // Arms: sleeve upper arm, skin forearm + hand.
   const arms: THREE.Object3D[] = []
   for (const sx of [-1, 1]) {
     const pivot = new THREE.Group()
-    pivot.position.set(sx * 0.22, 1.18, 0)
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.6, 0.11), shirt)
-    arm.position.y = -0.28
-    pivot.add(arm)
+    pivot.position.set(sx * 0.2, 1.3, 0)
+    pivot.rotation.z = sx * 0.1
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.042, 0.3, 8), torsoMat)
+    upper.position.y = -0.15
+    pivot.add(upper)
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.033, 0.28, 8), skin)
+    fore.position.y = -0.43
+    pivot.add(fore)
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 6), skin)
+    hand.scale.set(0.8, 1.15, 0.9)
+    hand.position.y = -0.6
+    pivot.add(hand)
     group.add(pivot)
     arms.push(pivot)
   }
 
-  return { group, legs, arms, torso, head }
+  group.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.castShadow = true
+  })
+  return { group, legs, arms, torso, head: headGroup }
 }
 
 export class CustomerSystem {
@@ -194,7 +319,7 @@ export class CustomerSystem {
     const slot = queued.length === 0 ? 0 : Math.max(...queued.map((a) => a.slot)) + 1
     const shirt = SHIRT_COLORS[Math.floor(this.rand() * SHIRT_COLORS.length)]
     const name = NAMES[this.nameIndex % NAMES.length]
-    const person = buildPerson(shirt, name)
+    const person = buildPerson(shirt, name, this.nameIndex)
     person.group.position.copy(DOOR_SPOT)
     this.scene.add(person.group)
 

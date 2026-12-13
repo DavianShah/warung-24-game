@@ -61,7 +61,7 @@ export default function StartScreen({ touch, locked, onStart }: Props) {
             ))}
           </div>
           <p className="mt-3 text-center text-sm font-bold text-[#26221c]/80">
-            Layani pelanggan di kasir, ambilkan barang dari rak, jaga stok jangan sampai habis.
+            Layani pelanggan, ambilkan barang dari rak — dan jalan keluar ke kampung: ada warteg, tetangga, motor lewat, siang berganti malam.
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-2 text-[12px]">
@@ -77,7 +77,7 @@ export default function StartScreen({ touch, locked, onStart }: Props) {
                 <Key label="W A S D" hint="jalan" />
                 <Key label="Mouse" hint="lihat" />
                 <Key label="E" hint="interaksi" />
-                <Key label="Shift" hint="lari" />
+                <Key label="C / Tab" hint="mode kursor" />
               </>
             )}
           </div>

@@ -351,7 +351,8 @@ export function floorMat(w = 1.2, d = 0.7, mat?: THREE.Material): THREE.Mesh {
   const mesh = new THREE.Mesh(geo.plane, material)
   mesh.rotation.x = -Math.PI / 2
   mesh.scale.set(w, d, 1)
-  mesh.position.y = 0.008
+  mesh.position.y = 0.02
+  mesh.renderOrder = 2
   return mesh
 }
 
@@ -445,7 +446,8 @@ export function contactShadow(w: number, d: number): THREE.Mesh {
   const mesh = new THREE.Mesh(geo.plane, mat)
   mesh.rotation.x = -Math.PI / 2
   mesh.scale.set(w, d, 1)
-  mesh.position.y = 0.006
+  mesh.position.y = 0.015
+  mesh.renderOrder = 1
   return mesh
 }
 

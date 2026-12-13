@@ -95,3 +95,27 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
 - UI: spanduk start screen with hanging sachet strips and brand chips,
   yellow price-tag prompt/cash, red plastic-basket hotbar, packet icons in
   panels. Build: JS 798.47 kB / 220.58 kB gzip, CSS 28.25 kB / 6.23 kB gzip.
+
+### Revision v3 — density, cursor, kampung, day/night, people
+- Store no longer reads empty: centre gondola with horizontal product piles,
+  back-wall cubbies, ceiling beams with hanging sachet rows, floor stock
+  (galon rows, crates, sacks) filling the 5x9 m room.
+- Cursor/pointer adaptation: C or Tab toggles free-cursor mode; in cursor
+  mode clicking a shelf/counter opens it, clicking empty space re-captures
+  pointer look in one click. HUD shows the current mode.
+- Floor glitching fixed: mipmaps + anisotropy on floor/wall/asphalt,
+  raised decals/contact shadows with render order (no more z-fight crawl).
+- More realistic, still pixelated: ACES tone mapping, sun shadows, painted
+  faces, cloth patterns (batik/daster/sarung plaid), house facades.
+- Outside is a living kampung the player can walk into: road with markings,
+  neighbouring houses, warteg stall with cook, mosque silhouette, trees,
+  poles/wires, street lamps, parked + passing motorcycles with riders,
+  pedestrians, chickens.
+- Day/night cycle (starts 09:00, full day 8 minutes): gradient sky, sun and
+  moon arcs, stars, drifting clouds, lamps/headlamps at night, HUD clock.
+- People redesigned from daily Indonesian dress (researched): ibu in hijab +
+  daster with tote bag, bapak in peci + baju koko/batik + sarung, mas in
+  tee/cap/jeans, dik in school uniform; proportioned bodies, painted faces,
+  skin-tone variation, sandals. Procedural, no external 3D asset.
+- Build: JS 824.32 kB / 229.26 kB gzip, CSS 28.25 kB / 6.23 kB gzip.
+  Typecheck + build pass. FPS/mobile/visuals: not verified on real hardware.

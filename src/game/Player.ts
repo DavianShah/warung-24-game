@@ -31,8 +31,8 @@ export class Player {
   restore(pose: { x: number; z: number; yaw: number; pitch: number }): void {
     // A save from an older layout (or a hand-edited one) must never spawn
     // the player inside a shelf or outside the shop bounds.
-    const x = Math.max(-2.2, Math.min(2.2, pose.x))
-    const z = Math.max(-4.2, Math.min(4.2, pose.z))
+    const x = Math.max(-11, Math.min(11, pose.x))
+    const z = Math.max(-4.2, Math.min(11, pose.z))
     this.position.set(x, EYE_HEIGHT, z)
     this.yaw = pose.yaw
     this.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pose.pitch))
@@ -89,8 +89,11 @@ export class Player {
       new THREE.Vector3(nextX - RADIUS, 0, nextZ - RADIUS),
       new THREE.Vector3(nextX + RADIUS, EYE_HEIGHT, nextZ + RADIUS),
     )
-    // Walls: keep inside the shop bounds.
-    const inBounds = probe.min.x > -2.45 && probe.max.x < 2.45 && probe.min.z > -4.45 && probe.max.z < 4.45
+    // Walkable: the shop interior, through the front opening, and the
+    // kampung street/sidewalks outside. Walls and houses are colliders.
+    const inShop = probe.min.x > -2.45 && probe.max.x < 2.45 && probe.min.z > -4.45 && probe.max.z < 4.7
+    const outside = probe.min.x > -11.5 && probe.max.x < 11.5 && probe.min.z > 4.2 && probe.max.z < 11.4
+    const inBounds = inShop || outside
     // Camera-height check so tall-but-low props (counters) do not block the view.
     const blocked = this.colliders.some((box) => box.max.y > 0.4 && box.intersectsBox(probe))
     if (inBounds && !blocked) {

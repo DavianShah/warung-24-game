@@ -29,10 +29,20 @@ function toTexture(canvas: HTMLCanvasElement): THREE.CanvasTexture {
   return tex
 }
 
+const SMOOTH_KEYS = new Set(['floor', 'wall', 'asphalt', 'ceiling'])
+
 function cached(key: string, build: () => HTMLCanvasElement): THREE.CanvasTexture {
   const hit = cache.get(key)
   if (hit) return hit
   const tex = toTexture(build())
+  if (SMOOTH_KEYS.has(key)) {
+    // Large ground/wall planes shimmer and crawl ("floor glitching") with
+    // nearest + no mipmaps at grazing angles. Mipmaps keep the pixelated
+    // look up close and stop the flicker at distance.
+    tex.minFilter = THREE.LinearMipmapLinearFilter
+    tex.generateMipmaps = true
+    tex.anisotropy = 4
+  }
   cache.set(key, tex)
   return tex
 }
@@ -60,11 +70,11 @@ function noise(ctx: CanvasRenderingContext2D, size: number, seed: number, amount
 /** Small warm beige floor tiles with grout lines. */
 export function floorTileTexture(): THREE.CanvasTexture {
   return cached('floor', () => {
-    const size = 128
+    const size = 256
     const [canvas, ctx] = makeCanvas(size)
-    ctx.fillStyle = '#a89a86'
+    ctx.fillStyle = '#8f8271'
     ctx.fillRect(0, 0, size, size)
-    const tile = 32
+    const tile = 64
     for (let y = 0; y < size; y += tile) {
       for (let x = 0; x < size; x += tile) {
         const shade = 168 + Math.floor(rng(x * 31 + y * 17)() * 22)
@@ -628,6 +638,158 @@ export function priceTagTexture(): THREE.CanvasTexture {
     ctx.fillText('3.500', w / 2, 11)
     ctx.fillStyle = 'rgba(0,0,0,0.2)'
     ctx.fillRect(0, h - 3, w, 3)
+    return canvas
+  })
+}
+
+
+/** Painted face for NPC heads: skin, eyes, brows, nose, mouth, blush. */
+export function faceTexture(skin: string, variant: number): THREE.CanvasTexture {
+  return cached(`face:${skin}:${variant}`, () => {
+    const size = 128
+    const [canvas, ctx] = makeCanvas(size)
+    // Oval face mask with transparent corners so the plane blends into
+    // the head sphere instead of reading as a pasted square.
+    ctx.clearRect(0, 0, size, size)
+    ctx.save()
+    ctx.beginPath()
+    ctx.ellipse(64, 64, 56, 62, 0, 0, Math.PI * 2)
+    ctx.clip()
+    ctx.fillStyle = skin
+    ctx.fillRect(0, 0, size, size)
+    // Soft shading at the edges so the flat face reads as a rounded head.
+    const grad = ctx.createRadialGradient(64, 58, 20, 64, 64, 78)
+    grad.addColorStop(0, 'rgba(255,255,255,0.10)')
+    grad.addColorStop(1, 'rgba(60,30,10,0.28)')
+    ctx.fillStyle = grad
+    ctx.fillRect(0, 0, size, size)
+    // Ears hinted at the sides.
+    ctx.fillStyle = 'rgba(90,50,25,0.35)'
+    ctx.beginPath(); ctx.ellipse(4, 66, 5, 10, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.ellipse(124, 66, 5, 10, 0, 0, Math.PI * 2); ctx.fill()
+    // Brows.
+    ctx.strokeStyle = '#241a12'; ctx.lineWidth = 5; ctx.lineCap = 'round'
+    ctx.beginPath(); ctx.moveTo(28, 46); ctx.quadraticCurveTo(40, 41, 52, 45); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(76, 45); ctx.quadraticCurveTo(88, 41, 100, 46); ctx.stroke()
+    // Eyes with whites, iris, highlight, upper lash line.
+    for (const cx of [40, 88]) {
+      ctx.fillStyle = '#fffaf0'
+      ctx.beginPath(); ctx.ellipse(cx, 58, 11, 7, 0, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#2a1a10'
+      ctx.beginPath(); ctx.arc(cx, 58, 4.6, 0, Math.PI * 2); ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath(); ctx.arc(cx + 1.6, 56.4, 1.5, 0, Math.PI * 2); ctx.fill()
+      ctx.strokeStyle = '#241a12'; ctx.lineWidth = 3
+      ctx.beginPath(); ctx.ellipse(cx, 57, 11, 7, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke()
+    }
+    // Nose: bridge shadow + nostrils.
+    ctx.strokeStyle = 'rgba(90,50,25,0.55)'; ctx.lineWidth = 3
+    ctx.beginPath(); ctx.moveTo(66, 62); ctx.quadraticCurveTo(70, 76, 64, 82); ctx.stroke()
+    ctx.fillStyle = 'rgba(70,38,18,0.7)'
+    ctx.beginPath(); ctx.ellipse(57, 84, 3, 2, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.ellipse(71, 84, 3, 2, 0, 0, Math.PI * 2); ctx.fill()
+    // Mouth: variant 0 smile, 1 neutral, 2 moustache + smile (bapak).
+    if (variant === 2) {
+      ctx.fillStyle = '#2c2018'
+      ctx.beginPath(); ctx.ellipse(64, 94, 20, 6, 0, 0, Math.PI); ctx.fill()
+    }
+    ctx.strokeStyle = '#8a4632'; ctx.lineWidth = 4
+    ctx.beginPath()
+    if (variant === 1) { ctx.moveTo(50, 100); ctx.lineTo(78, 100) }
+    else ctx.arc(64, 94, 15, Math.PI * 0.18, Math.PI * 0.82)
+    ctx.stroke()
+    ctx.fillStyle = 'rgba(217,122,106,0.30)'
+    ctx.beginPath(); ctx.ellipse(26, 80, 10, 6, 0, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.ellipse(102, 80, 10, 6, 0, 0, Math.PI * 2); ctx.fill()
+    noise(ctx, size, variant * 17 + skin.length, 0.05)
+    ctx.restore()
+    return canvas
+  })
+}
+
+/** Daily Indonesian cloth: batik / daster floral / sarung plaid / plain. */
+export function clothingTexture(
+  pattern: 'batik' | 'daster' | 'sarung' | 'plain',
+  base: string,
+  accent: string,
+): THREE.CanvasTexture {
+  return cached(`cloth:${pattern}:${base}:${accent}`, () => {
+    const size = 128
+    const [canvas, ctx] = makeCanvas(size)
+    ctx.fillStyle = base
+    ctx.fillRect(0, 0, size, size)
+    const rand = rng(base.length * 41 + pattern.length * 7)
+    if (pattern === 'batik') {
+      ctx.strokeStyle = accent; ctx.lineWidth = 2
+      for (let y = 8; y < size; y += 24) {
+        for (let x = 8; x < size; x += 24) {
+          ctx.beginPath(); ctx.arc(x + ((y / 24) % 2) * 12, y, 7, 0, Math.PI * 2); ctx.stroke()
+          ctx.fillStyle = accent
+          ctx.beginPath(); ctx.arc(x + ((y / 24) % 2) * 12, y, 2.2, 0, Math.PI * 2); ctx.fill()
+        }
+      }
+    } else if (pattern === 'daster') {
+      for (let i = 0; i < 26; i++) {
+        const x = rand() * size; const y = rand() * size
+        ctx.fillStyle = accent
+        for (let p = 0; p < 5; p++) {
+          const a = (p / 5) * Math.PI * 2
+          ctx.beginPath()
+          ctx.ellipse(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 4.5, 3, a, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        ctx.fillStyle = '#f7efd8'
+        ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill()
+      }
+    } else if (pattern === 'sarung') {
+      ctx.fillStyle = accent
+      for (let x = 0; x < size; x += 32) ctx.fillRect(x, 0, 9, size)
+      ctx.globalAlpha = 0.55
+      for (let y = 0; y < size; y += 32) ctx.fillRect(0, y, size, 9)
+      ctx.globalAlpha = 1
+      ctx.fillStyle = 'rgba(247,239,216,0.8)'
+      for (let x = 14; x < size; x += 32) ctx.fillRect(x, 0, 2, size)
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.08)'
+      for (let y = 0; y < size; y += 6) ctx.fillRect(0, y, size, 2)
+    }
+    noise(ctx, size, 23, 0.06)
+    return canvas
+  })
+}
+
+/** Kampung house facade: painted wall, window with curtain, door, vents. */
+export function facadeTexture(base: string, trim: string, seed: number): THREE.CanvasTexture {
+  return cached(`facade:${base}:${trim}:${seed}`, () => {
+    const w = 256; const h = 256
+    const canvas = document.createElement('canvas')
+    canvas.width = w; canvas.height = h
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = base; ctx.fillRect(0, 0, w, h)
+    const rand = rng(seed * 131 + 7)
+    for (let i = 0; i < 60; i++) {
+      ctx.fillStyle = `rgba(90,70,50,${0.03 + rand() * 0.06})`
+      ctx.beginPath(); ctx.arc(rand() * w, rand() * h, 6 + rand() * 26, 0, Math.PI * 2); ctx.fill()
+    }
+    // Grime at the bottom, trim band at the top.
+    ctx.fillStyle = 'rgba(70,60,45,0.35)'; ctx.fillRect(0, h - 26, w, 26)
+    ctx.fillStyle = trim; ctx.fillRect(0, 0, w, 16)
+    // Window with frame, glass, curtain, bars.
+    ctx.fillStyle = '#f2ead8'; ctx.fillRect(28, 58, 84, 104)
+    ctx.fillStyle = '#33414e'; ctx.fillRect(36, 66, 68, 88)
+    ctx.fillStyle = 'rgba(180,220,240,0.5)'; ctx.fillRect(40, 70, 26, 80)
+    ctx.fillStyle = trim; ctx.fillRect(36, 66, 20, 88); ctx.fillRect(84, 66, 20, 88)
+    ctx.strokeStyle = 'rgba(30,30,30,0.8)'; ctx.lineWidth = 3
+    for (let x = 48; x < 104; x += 14) { ctx.beginPath(); ctx.moveTo(x, 66); ctx.lineTo(x, 154); ctx.stroke() }
+    // Door with panels and handle.
+    ctx.fillStyle = trim; ctx.fillRect(158, 74, 66, 182)
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 3
+    ctx.strokeRect(168, 88, 46, 62); ctx.strokeRect(168, 162, 46, 76)
+    ctx.fillStyle = '#d9b23a'; ctx.beginPath(); ctx.arc(214, 168, 5, 0, Math.PI * 2); ctx.fill()
+    // Vent blocks (roster) above the door.
+    ctx.fillStyle = 'rgba(0,0,0,0.4)'
+    for (let i = 0; i < 5; i++) ctx.fillRect(160 + i * 13, 34, 8, 22)
+    noise(ctx, w, seed, 0.07)
     return canvas
   })
 }

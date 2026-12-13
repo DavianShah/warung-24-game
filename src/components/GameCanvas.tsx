@@ -14,18 +14,20 @@ interface Props {
   onInteract: (hit: HitInteractable) => void
   onLockChange: (locked: boolean) => void
   onStats: (stats: GameStats) => void
+  onCursorMode: (cursor: boolean) => void
+  onClock: (hours: number) => void
   onReady: (game: Game) => void
 }
 
 /** Mounts the Three.js game once and keeps it alive across React renders. */
-export default function GameCanvas({ paused, onTarget, onInteract, onLockChange, onStats, onReady }: Props) {
+export default function GameCanvas({ paused, onTarget, onInteract, onLockChange, onStats, onCursorMode, onClock, onReady }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const gameRef = useRef<Game | null>(null)
   const pausedRef = useRef(paused)
   pausedRef.current = paused
 
-  const hooksRef = useRef({ onTarget, onInteract, onLockChange, onStats, onReady })
-  hooksRef.current = { onTarget, onInteract, onLockChange, onStats, onReady }
+  const hooksRef = useRef({ onTarget, onInteract, onLockChange, onStats, onCursorMode, onClock, onReady })
+  hooksRef.current = { onTarget, onInteract, onLockChange, onStats, onCursorMode, onClock, onReady }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -38,6 +40,8 @@ export default function GameCanvas({ paused, onTarget, onInteract, onLockChange,
         onInteract: (hit) => hooksRef.current.onInteract(hit),
         onLockChange: (locked) => hooksRef.current.onLockChange(locked),
         onStats: (stats) => hooksRef.current.onStats(stats),
+        onCursorMode: (cursor) => hooksRef.current.onCursorMode(cursor),
+        onClock: (hours) => hooksRef.current.onClock(hours),
       },
     })
     gameRef.current = game

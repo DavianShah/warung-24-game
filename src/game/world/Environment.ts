@@ -1,0 +1,528 @@
+/**
+ * The kampung outside the warung: road, neighbouring houses, a warteg stall,
+ * trees, poles and wires, parked and passing motorcycles, pedestrians, and a
+ * full day/night sky. The player can walk out here; it must never be a black
+ * void behind the shop opening again.
+ */
+
+import * as THREE from 'three'
+import { buildPerson } from '../npc/CustomerSystem'
+import { facadeTexture } from './textures'
+import { asphaltMaterial, plainMaterial, priceSignMaterial } from './materials'
+import { at, boxMesh } from './props'
+
+export interface Environment {
+  group: THREE.Group
+  colliders: THREE.Box3[]
+  /** Advance life + sky. Returns daylight 0..1 for interior light balancing. */
+  update: (dt: number, hours: number) => number
+}
+
+interface Keyframe {
+  h: number
+  top: THREE.Color
+  horizon: THREE.Color
+  fog: THREE.Color
+  sun: number
+  hemi: number
+}
+
+const SKY: Keyframe[] = [
+  { h: 0, top: new THREE.Color(0x060a1e), horizon: new THREE.Color(0x141c38), fog: new THREE.Color(0x10162c), sun: 0, hemi: 0.16 },
+  { h: 5, top: new THREE.Color(0x0a1030), horizon: new THREE.Color(0x2a2a4a), fog: new THREE.Color(0x1c1e38), sun: 0, hemi: 0.2 },
+  { h: 6.5, top: new THREE.Color(0x3a6ea8), horizon: new THREE.Color(0xf2a65a), fog: new THREE.Color(0xc98a6a), sun: 0.7, hemi: 0.55 },
+  { h: 9, top: new THREE.Color(0x3f8fd6), horizon: new THREE.Color(0xbfe3f2), fog: new THREE.Color(0xa8c8dc), sun: 2.4, hemi: 0.95 },
+  { h: 15, top: new THREE.Color(0x3578c4), horizon: new THREE.Color(0xcfe8f0), fog: new THREE.Color(0xaac4d4), sun: 2.2, hemi: 0.9 },
+  { h: 17.8, top: new THREE.Color(0x2e4a8a), horizon: new THREE.Color(0xf2784a), fog: new THREE.Color(0xb0705a), sun: 0.8, hemi: 0.5 },
+  { h: 19.2, top: new THREE.Color(0x101838), horizon: new THREE.Color(0x4a3050), fog: new THREE.Color(0x2a2438), sun: 0.05, hemi: 0.25 },
+  { h: 24, top: new THREE.Color(0x060a1e), horizon: new THREE.Color(0x141c38), fog: new THREE.Color(0x10162c), sun: 0, hemi: 0.16 },
+]
+
+function skyAt(hours: number): { top: THREE.Color; horizon: THREE.Color; fog: THREE.Color; sun: number; hemi: number } {
+  let a = SKY[0]
+  let b = SKY[SKY.length - 1]
+  for (let i = 0; i < SKY.length - 1; i++) {
+    if (hours >= SKY[i].h && hours <= SKY[i + 1].h) {
+      a = SKY[i]
+      b = SKY[i + 1]
+      break
+    }
+  }
+  const t = b.h === a.h ? 0 : (hours - a.h) / (b.h - a.h)
+  return {
+    top: a.top.clone().lerp(b.top, t),
+    horizon: a.horizon.clone().lerp(b.horizon, t),
+    fog: a.fog.clone().lerp(b.fog, t),
+    sun: a.sun + (b.sun - a.sun) * t,
+    hemi: a.hemi + (b.hemi - a.hemi) * t,
+  }
+}
+
+function collider(list: THREE.Box3[], x: number, z: number, w: number, d: number, h = 3): void {
+  list.push(new THREE.Box3(new THREE.Vector3(x - w / 2, 0, z - d / 2), new THREE.Vector3(x + w / 2, h, z + d / 2)))
+}
+
+function house(x: number, z: number, w: number, base: string, trim: string, seed: number, ry = Math.PI): THREE.Group {
+  const g = new THREE.Group()
+  const body = new THREE.Mesh(
+    new THREE.BoxGeometry(w, 3.1, 3),
+    [
+      plainMaterial(`house-side-${base}`, new THREE.Color(base).getHex()),
+      plainMaterial(`house-side-${base}`, new THREE.Color(base).getHex()),
+      plainMaterial('house-top', 0x8a7a66),
+      plainMaterial('house-bottom', 0x555555),
+      new THREE.MeshLambertMaterial({ map: facadeTexture(base, trim, seed) }),
+      plainMaterial(`house-back-${base}`, new THREE.Color(base).getHex()),
+    ],
+  )
+  body.position.y = 1.55
+  body.castShadow = true
+  body.receiveShadow = true
+  g.add(body)
+  // Pitched tile roof.
+  const roofMat = plainMaterial(`roof-${seed % 3}`, [0x9a4a38, 0x7a4a3a, 0x8a5a42][seed % 3])
+  for (const s of [-1, 1]) {
+    const slab = boxMesh(w + 0.5, 0.08, 2.1, roofMat)
+    at(slab, 0, 3.55, s * 0.82)
+    slab.rotation.x = s * 0.62
+    slab.castShadow = true
+    g.add(slab)
+  }
+  at(g, x, 0, z)
+  g.rotation.y = ry
+  return g
+}
+
+function tree(x: number, z: number, s = 1): THREE.Group {
+  const g = new THREE.Group()
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 1.8, 7), plainMaterial('trunk', 0x5a4230))
+  trunk.position.y = 0.9
+  trunk.castShadow = true
+  g.add(trunk)
+  const greens = [0x2e6b34, 0x3a7d3e, 0x2a5e3a]
+  ;[[0, 2.5, 0, 1.05], [-0.6, 2.1, 0.2, 0.75], [0.6, 2.2, -0.15, 0.8], [0.1, 3.1, 0.1, 0.7]].forEach(([fx, fy, fz, r], i) => {
+    const blob = new THREE.Mesh(new THREE.SphereGeometry(r, 9, 7), plainMaterial(`leaf-${i % 3}`, greens[i % 3]))
+    blob.position.set(fx, fy, fz)
+    blob.scale.y = 0.82
+    blob.castShadow = true
+    g.add(blob)
+  })
+  at(g, x, 0, z)
+  g.scale.setScalar(s)
+  return g
+}
+
+function motorcycle(color: number, riderName?: string, seed = 0): THREE.Group {
+  const g = new THREE.Group()
+  const bodyMat = plainMaterial(`motor-${color}`, color)
+  const dark = plainMaterial('motor-dark', 0x1c1c1e)
+  const body = boxMesh(1.05, 0.3, 0.3, bodyMat)
+  at(body, 0, 0.48, 0)
+  body.rotation.z = 0.08
+  g.add(body)
+  const front = boxMesh(0.34, 0.55, 0.26, bodyMat)
+  at(front, 0.52, 0.62, 0)
+  front.rotation.z = -0.35
+  g.add(front)
+  const seat = boxMesh(0.62, 0.11, 0.3, dark)
+  at(seat, -0.22, 0.72, 0)
+  g.add(seat)
+  const lamp = new THREE.Mesh(new THREE.CircleGeometry(0.07, 10),
+    new THREE.MeshBasicMaterial({ color: 0xfff2b8 }))
+  lamp.position.set(0.72, 0.72, 0)
+  lamp.rotation.y = Math.PI / 2
+  g.add(lamp)
+  const bars = boxMesh(0.05, 0.05, 0.52, dark)
+  at(bars, 0.42, 0.98, 0)
+  g.add(bars)
+  for (const wx of [-0.52, 0.58]) {
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.055, 8, 16), dark)
+    wheel.position.set(wx, 0.24, 0)
+    g.add(wheel)
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.06, 8), plainMaterial('hub', 0x9a9a9a))
+    hub.rotation.x = Math.PI / 2
+    hub.position.set(wx, 0.24, 0)
+    g.add(hub)
+  }
+  const exhaust = boxMesh(0.55, 0.07, 0.07, plainMaterial('exhaust', 0xb8b8b8))
+  at(exhaust, -0.35, 0.3, 0.17)
+  g.add(exhaust)
+  if (riderName) {
+    const rider = buildPerson(0x2e9e4f, riderName, seed)
+    rider.group.position.set(-0.12, 0.52, 0)
+    rider.group.rotation.y = Math.PI / 2
+    rider.legs[0].rotation.x = -1.1
+    rider.legs[1].rotation.x = -1.1
+    rider.arms[0].rotation.x = -0.9
+    rider.arms[1].rotation.x = -0.9
+    // Helmet.
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10),
+      plainMaterial('helmet', 0xe63b1f))
+    helmet.position.set(0, 0.03, -0.01)
+    rider.head.add(helmet)
+    g.add(rider.group)
+  }
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.castShadow = true
+  })
+  return g
+}
+
+export function buildEnvironment(scene: THREE.Scene): Environment {
+  const group = new THREE.Group()
+  const colliders: THREE.Box3[] = []
+
+  // Sky dome with gradient shader + sun/moon discs + stars.
+  const skyUniforms = {
+    top: { value: new THREE.Color(0x3f8fd6) },
+    horizon: { value: new THREE.Color(0xbfe3f2) },
+  }
+  const sky = new THREE.Mesh(
+    new THREE.SphereGeometry(60, 20, 14),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      uniforms: skyUniforms,
+      vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader:
+        'uniform vec3 top; uniform vec3 horizon; varying vec3 vP;' +
+        'void main(){ float t = clamp(normalize(vP).y * 1.6 + 0.12, 0.0, 1.0);' +
+        ' gl_FragColor = vec4(mix(horizon, top, pow(t, 0.75)), 1.0); }',
+    }),
+  )
+  group.add(sky)
+
+  const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(2.2, 20),
+    new THREE.MeshBasicMaterial({ color: 0xfff3b0, fog: false, transparent: true }))
+  group.add(sunDisc)
+  const moonDisc = new THREE.Mesh(new THREE.CircleGeometry(1.3, 20),
+    new THREE.MeshBasicMaterial({ color: 0xe8ecf4, fog: false, transparent: true }))
+  group.add(moonDisc)
+
+  const starGeo = new THREE.BufferGeometry()
+  const starPos: number[] = []
+  let seed = 4242
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+  for (let i = 0; i < 500; i++) {
+    const a = rand() * Math.PI * 2
+    const y = 12 + rand() * 42
+    const r = Math.sqrt(Math.max(55 * 55 - y * y, 1))
+    starPos.push(Math.cos(a) * r, y, Math.sin(a) * r)
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3))
+  const starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.14, fog: false, transparent: true, opacity: 0 })
+  group.add(new THREE.Points(starGeo, starMat))
+
+  // Clouds: flat white blobs drifting.
+  const clouds: THREE.Group[] = []
+  const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.88 })
+  for (let i = 0; i < 7; i++) {
+    const c = new THREE.Group()
+    for (let j = 0; j < 4; j++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(1.4 + rand() * 1.6, 9, 7), cloudMat)
+      puff.position.set(j * 1.7 - 2.5, rand() * 0.5, rand() * 1.2)
+      puff.scale.y = 0.42
+      c.add(puff)
+    }
+    c.position.set(-30 + rand() * 60, 17 + rand() * 7, -18 + rand() * 42)
+    clouds.push(c)
+    group.add(c)
+  }
+
+  // Lights owned by the environment.
+  const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6b7a52, 0.9)
+  group.add(hemi)
+  const sun = new THREE.DirectionalLight(0xfff2d8, 2.2)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(1024, 1024)
+  sun.shadow.camera.left = -16
+  sun.shadow.camera.right = 16
+  sun.shadow.camera.top = 16
+  sun.shadow.camera.bottom = -16
+  sun.shadow.camera.far = 70
+  sun.shadow.bias = -0.0008
+  group.add(sun)
+  group.add(sun.target)
+
+  // Ground: kampung concrete/grass base, road, sidewalks.
+  const base = new THREE.Mesh(new THREE.PlaneGeometry(70, 60), plainMaterial('kampung-ground', 0x7d8a66))
+  base.rotation.x = -Math.PI / 2
+  base.position.set(0, -0.06, 12)
+  base.receiveShadow = true
+  group.add(base)
+
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(44, 4.6), asphaltMaterial())
+  road.rotation.x = -Math.PI / 2
+  road.position.set(0, -0.03, 8.6)
+  road.receiveShadow = true
+  group.add(road)
+  // Road centre dashes + edge lines.
+  for (let x = -20; x <= 20; x += 2.4) {
+    const dash = boxMesh(1.1, 0.012, 0.13, plainMaterial('road-line', 0xf2ead2))
+    at(dash, x, -0.015, 8.6)
+    group.add(dash)
+  }
+  for (const z of [6.45, 10.75]) {
+    const edge = boxMesh(44, 0.012, 0.1, plainMaterial('road-edge', 0xd8d2c2))
+    at(edge, 0, -0.015, z)
+    group.add(edge)
+  }
+  // Sidewalks / shop forecourt (concrete slabs, slightly raised, no z-fight).
+  for (const [x, z, w, d] of [[0, 5.55, 30, 1.9], [0, 11.55, 30, 1.5]] as const) {
+    const walk = boxMesh(w, 0.07, d, plainMaterial('sidewalk', 0xa89e8e))
+    at(walk, x, 0.005, z)
+    walk.receiveShadow = true
+    group.add(walk)
+  }
+
+  // Houses across the road + beside the warung.
+  const houseDefs: [number, number, number, string, string][] = [
+    [-9.5, 13.6, 5.5, '#e8c9a8', '#8a4a38'],
+    [-4.2, 13.8, 4.6, '#b8d4c8', '#2e6b5e'],
+    [0.6, 13.7, 5, '#f2ddb8', '#a85a2e'],
+    [5.6, 13.8, 4.8, '#d8b8cc', '#7a3a5e'],
+    [10.4, 13.6, 5.2, '#bcd0e8', '#33507a'],
+    [-6.8, 4.6, 5, '#e8d8b0', '#6b5a2e'],
+    [6.9, 4.7, 5.2, '#c8e0d0', '#2e5e4a'],
+  ]
+  houseDefs.forEach(([x, z, w, baseCol, trim], i) => {
+    const ry = z > 10 ? Math.PI : x < 0 ? Math.PI / 2 : -Math.PI / 2
+    group.add(house(x, z, w, baseCol, trim, i + 1, ry))
+    collider(colliders, x, z, z > 10 ? w : 3.2, z > 10 ? 3.2 : w, 3.4)
+  })
+
+  // Mosque silhouette down the road: dome + minaret.
+  const mosque = new THREE.Group()
+  const mBody = boxMesh(4.5, 3.4, 4, plainMaterial('mosque', 0xe8e4d4))
+  at(mBody, 0, 1.7, 0)
+  mosque.add(mBody)
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1.7, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+    plainMaterial('dome', 0x2e8a6b))
+  dome.position.y = 3.4
+  mosque.add(dome)
+  const minaret = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 7.5, 8), plainMaterial('minaret', 0xe8e4d4))
+  minaret.position.set(3, 3.75, 0)
+  mosque.add(minaret)
+  const mTop = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 8), plainMaterial('dome', 0x2e8a6b))
+  mTop.position.set(3, 8.1, 0)
+  mosque.add(mTop)
+  at(mosque, -16.5, 0, 14)
+  group.add(mosque)
+
+  // Warteg stall to the left: cart, tarp, banner sign, stools, steam pots.
+  const warteg = new THREE.Group()
+  const cart = boxMesh(2.2, 1.05, 0.9, plainMaterial('warteg-cart', 0x3a7fc4))
+  at(cart, 0, 0.62, 0)
+  warteg.add(cart)
+  const glassCase = boxMesh(2.0, 0.55, 0.7, plainMaterial('warteg-glass', 0xcfe4ea))
+  at(glassCase, 0, 1.42, 0)
+  warteg.add(glassCase)
+  for (const px of [-1, 1]) {
+    const post = boxMesh(0.06, 2.3, 0.06, plainMaterial('warteg-post', 0x6b4a2e))
+    at(post, px * 1.25, 1.15, 0.55)
+    warteg.add(post)
+  }
+  const tarp = boxMesh(2.9, 0.05, 1.9, plainMaterial('tarp', 0xe6782e))
+  at(tarp, 0, 2.32, 0.25)
+  tarp.rotation.x = 0.16
+  warteg.add(tarp)
+  const banner = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.42), priceSignMaterial('WARTEG BAROKAH'))
+  at(banner, 0, 2.02, 0.98)
+  warteg.add(banner)
+  for (let i = 0; i < 3; i++) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.2, 10), plainMaterial('pot', 0xb8bcc0))
+    pot.position.set(-0.7 + i * 0.55, 1.22, 0.55)
+    warteg.add(pot)
+    const stool = boxMesh(0.34, 0.45, 0.34, plainMaterial(`stool-${i}`, [0xc93a2e, 0x2e7fc2, 0x2ea84f][i]))
+    at(stool, -0.8 + i * 0.8, 0.225, 1.35)
+    warteg.add(stool)
+  }
+  const cook = buildPerson(0xd9a441, 'Bu Warteg', 3)
+  cook.group.position.set(0.5, 0, -0.85)
+  warteg.add(cook.group)
+  at(warteg, -4.6, 0, 5.9)
+  warteg.rotation.y = 0.12
+  group.add(warteg)
+  collider(colliders, -4.6, 5.9, 2.8, 1.6, 2.4)
+
+  // Trees, poles with sagging wires, street lamps.
+  const lampLights: THREE.PointLight[] = []
+  const lampGlows: THREE.Mesh[] = []
+  for (const [x, z, s] of [[-3.6, 6.1, 1], [3.9, 6.2, 1.15], [-8.5, 11.4, 1.2], [8.8, 11.5, 1], [12.5, 6.3, 1.3], [-12.8, 6.2, 1.1]] as const) {
+    group.add(tree(x, z, s))
+    collider(colliders, x, z, 0.4, 0.4, 2.5)
+  }
+  const poleXs = [-12, -6, 0.5, 7, 13]
+  for (const x of poleXs) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 5.6, 7), plainMaterial('pole2', 0x4a4640))
+    pole.position.set(x, 2.8, 11.15)
+    pole.castShadow = true
+    group.add(pole)
+    const cross = boxMesh(1.1, 0.06, 0.06, plainMaterial('pole2', 0x4a4640))
+    at(cross, x, 5.15, 11.15)
+    group.add(cross)
+    collider(colliders, x, 11.15, 0.3, 0.3, 3)
+  }
+  for (let i = 0; i < poleXs.length - 1; i++) {
+    for (const dy of [0, -0.28]) {
+      const x1 = poleXs[i]
+      const x2 = poleXs[i + 1]
+      const wire = boxMesh(x2 - x1, 0.018, 0.018, plainMaterial('wire2', 0x1c1b19))
+      at(wire, (x1 + x2) / 2, 5.05 + dy, 11.15)
+      wire.rotation.z = dy === 0 ? 0.012 : -0.012
+      group.add(wire)
+    }
+  }
+  for (const x of [-5.5, 5.8]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 4.2, 7), plainMaterial('lamp-pole', 0x3c4046))
+    pole.position.set(x, 2.1, 6.25)
+    group.add(pole)
+    const arm = boxMesh(0.06, 0.06, 0.9, plainMaterial('lamp-pole', 0x3c4046))
+    at(arm, x, 4.18, 6.65)
+    group.add(arm)
+    const headMat = new THREE.MeshBasicMaterial({ color: 0xffe9b0 })
+    const head = boxMesh(0.22, 0.09, 0.34, headMat)
+    at(head, x, 4.12, 7.05)
+    group.add(head)
+    lampGlows.push(head)
+    const light = new THREE.PointLight(0xffc478, 0, 11, 1.7)
+    light.position.set(x, 3.95, 7.05)
+    group.add(light)
+    lampLights.push(light)
+    collider(colliders, x, 6.25, 0.3, 0.3, 3)
+  }
+
+  // Parked motorcycles + a becak-ish cart + crates and gallons outside.
+  const parked: [number, number, number, number][] = [
+    [3.1, 5.7, 0.4, 0x8a2c26], [3.85, 5.85, -0.2, 0x2e4a8a], [-2.9, 5.75, 0.9, 0x222226],
+  ]
+  for (const [x, z, ry, color] of parked) {
+    const m = motorcycle(color)
+    at(m, x, 0, z)
+    m.rotation.y = ry
+    group.add(m)
+    collider(colliders, x, z, 1.2, 0.6, 1.1)
+  }
+
+  // Passing traffic: two riders looping the road, opposite lanes.
+  const traffic = [
+    { obj: motorcycle(0x2e9e4f, 'Mas Ojek', 2), x: -16, z: 7.7, dir: 1, speed: 5.2 },
+    { obj: motorcycle(0xe6782e, 'Bu Rina', 5), x: 14, z: 9.5, dir: -1, speed: 4.4 },
+  ]
+  for (const t of traffic) {
+    t.obj.position.set(t.x, 0, t.z)
+    t.obj.rotation.y = t.dir > 0 ? 0 : Math.PI
+    const beam = new THREE.PointLight(0xffe9b0, 0, 6, 1.8)
+    beam.position.set(0.9, 0.7, 0)
+    t.obj.add(beam)
+    t.obj.userData.beam = beam
+    group.add(t.obj)
+  }
+
+  // Pedestrians strolling the sidewalks.
+  const walkers = [
+    { p: buildPerson(0x8a5ab4, 'Bu Sari', 7), x: -9, z: 5.75, dir: 1, speed: 0.85, t: 0 },
+    { p: buildPerson(0x3a6fb4, 'Pak Dedi', 4), x: 8, z: 11.45, dir: -1, speed: 0.75, t: 2 },
+    { p: buildPerson(0xd9a441, 'Dik Rian', 1), x: 5, z: 5.8, dir: -1, speed: 1.05, t: 4 },
+  ]
+  for (const w of walkers) {
+    w.p.group.position.set(w.x, 0, w.z)
+    group.add(w.p.group)
+  }
+
+  // Chickens pecking near the warteg.
+  const chickens: THREE.Group[] = []
+  for (let i = 0; i < 3; i++) {
+    const c = new THREE.Group()
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 6), plainMaterial(`ayam-${i}`, [0xf2ead8, 0xb57a4e, 0x8a5a3a][i]))
+    body.scale.set(1.2, 0.95, 0.9)
+    body.position.y = 0.16
+    c.add(body)
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), plainMaterial(`ayam-${i}`, [0xf2ead8, 0xb57a4e, 0x8a5a3a][i]))
+    head.position.set(0.13, 0.27, 0)
+    c.add(head)
+    const comb = boxMesh(0.05, 0.05, 0.02, plainMaterial('comb', 0xc93a2e))
+    at(comb, 0.13, 0.33, 0)
+    c.add(comb)
+    c.position.set(-3.4 + i * 0.5, 0, 7.1 + (i % 2) * 0.4)
+    chickens.push(c)
+    group.add(c)
+  }
+
+  scene.add(group)
+  let elapsed = 0
+
+  const update = (dt: number, hours: number): number => {
+    elapsed += dt
+    const skyState = skyAt(hours)
+    skyUniforms.top.value.copy(skyState.top)
+    skyUniforms.horizon.value.copy(skyState.horizon)
+    scene.background = skyState.fog.clone()
+    if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(skyState.fog)
+    hemi.intensity = skyState.hemi
+    hemi.color.copy(skyState.horizon).lerp(new THREE.Color(0xffffff), 0.35)
+
+    // Sun arc: rises 6h east, sets 18h west. Moon opposite.
+    const sunAngle = ((hours - 6) / 12) * Math.PI
+    const sunUp = Math.sin(sunAngle)
+    sun.intensity = skyState.sun
+    sun.position.set(Math.cos(sunAngle) * 26, Math.max(sunUp, -0.2) * 24 + 2, 14)
+    sun.color.setHSL(0.11, 0.75, 0.62 + Math.max(sunUp, 0) * 0.25)
+    sunDisc.position.set(Math.cos(sunAngle) * 52, sunUp * 40, -34)
+    sunDisc.lookAt(0, 2, 6)
+    ;(sunDisc.material as THREE.MeshBasicMaterial).opacity = sunUp > -0.08 ? 1 : 0
+    const moonAngle = ((hours - 18 + 24) % 24) / 12 * Math.PI
+    const moonUp = Math.sin(moonAngle)
+    moonDisc.position.set(Math.cos(moonAngle) * 50, moonUp * 38 + 4, -36)
+    moonDisc.lookAt(0, 2, 6)
+    ;(moonDisc.material as THREE.MeshBasicMaterial).opacity = moonUp > 0 ? 0.95 : 0
+    const daylight = THREE.MathUtils.clamp(skyState.sun / 2.2, 0, 1)
+    starMat.opacity = (1 - daylight) * (hours > 18.5 || hours < 5 ? 0.9 : 0.25)
+    cloudMat.opacity = 0.25 + daylight * 0.63
+    for (const c of clouds) {
+      c.position.x += dt * 0.35
+      if (c.position.x > 38) c.position.x = -38
+    }
+
+    // Street lamps + headlamps on at night.
+    const night = 1 - daylight
+    for (const l of lampLights) l.intensity = night * 26
+    for (const g of lampGlows) {
+      ;(g.material as THREE.MeshBasicMaterial).color.setHSL(0.1, 0.85, 0.35 + night * 0.45)
+    }
+    for (const t of traffic) {
+      t.x += t.dir * t.speed * dt
+      if (t.x > 19) t.x = -19
+      if (t.x < -19) t.x = 19
+      t.obj.position.x = t.x
+      t.obj.position.y = Math.abs(Math.sin(elapsed * 22 + t.z)) * 0.012
+      ;(t.obj.userData.beam as THREE.PointLight).intensity = night * 9
+    }
+    for (const w of walkers) {
+      w.t += dt
+      w.x += w.dir * w.speed * dt
+      if (w.x > 12) w.dir = -1
+      if (w.x < -12) w.dir = 1
+      w.p.group.position.x = w.x
+      w.p.group.rotation.y = w.dir > 0 ? Math.PI / 2 : -Math.PI / 2
+      const swing = Math.sin(w.t * 7) * 0.55
+      w.p.legs[0].rotation.x = swing
+      w.p.legs[1].rotation.x = -swing
+      w.p.arms[0].rotation.x = -swing * 0.7
+      w.p.arms[1].rotation.x = swing * 0.7
+      w.p.group.position.y = Math.abs(Math.sin(w.t * 7)) * 0.03
+    }
+    chickens.forEach((c, i) => {
+      c.rotation.y = Math.sin(elapsed * 0.7 + i * 2.1) * 1.2
+      c.rotation.z = Math.max(0, Math.sin(elapsed * 3.2 + i * 1.7)) * 0.35
+      c.position.x += Math.sin(elapsed * 0.4 + i) * dt * 0.08
+    })
+    return daylight
+  }
+
+  return { group, colliders, update }
+}

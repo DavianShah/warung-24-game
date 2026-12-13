@@ -25,6 +25,8 @@ export default function App() {
   const [debug, setDebug] = useState(false)
   const [frontOrder, setFrontOrder] = useState<CustomerOrder | null>(null)
   const [queueLength, setQueueLength] = useState(0)
+  const [cursorMode, setCursorMode] = useState(false)
+  const [clock, setClock] = useState('09:00')
   const gameRef = useRef<Game | null>(null)
   const touch = useRef(window.matchMedia('(pointer: coarse)').matches).current
 
@@ -80,6 +82,11 @@ export default function App() {
         onInteract={onInteract}
         onLockChange={setLocked}
         onStats={setStats}
+        onCursorMode={setCursorMode}
+        onClock={(hours) => {
+          const label = `${String(Math.floor(hours)).padStart(2, '0')}:${String(Math.floor((hours % 1) * 60)).padStart(2, '0')}`
+          setClock((prev) => (prev === label ? prev : label))
+        }}
         onReady={(game) => {
           gameRef.current = game
           game.onFrontChange = (order) => {
@@ -132,9 +139,18 @@ export default function App() {
       )}
 
       {!started && <StartScreen touch={touch} locked={false} onStart={start} />}
-      {started && !touch && !locked && !paused && (
+      {started && (
+        <div className="price-tag pointer-events-none absolute left-3 top-3 z-10 rounded-sm px-2.5 py-1 font-mono text-sm font-black">
+          {clock}
+        </div>
+      )}
+      {started && !touch && !paused && (
         <div className="cardboard-tag pointer-events-none absolute bottom-20 left-1/2 -translate-x-1/2 rounded-sm px-3 py-1 text-[11px] font-bold">
-          Klik layar untuk menangkap mouse · Esc untuk lepas
+          {cursorMode
+            ? 'Mode kursor: klik rak/kasir untuk buka · klik area kosong atau C untuk mode pointer'
+            : locked
+              ? 'Mode pointer: C / Tab untuk mode kursor'
+              : 'Klik layar untuk menangkap mouse · C untuk mode kursor'}
         </div>
       )}
     </div>
