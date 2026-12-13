@@ -615,7 +615,9 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       if (t.x < -19) t.x = 19
       t.obj.position.x = t.x
       t.obj.position.y = Math.abs(Math.sin(elapsed * 22 + t.z)) * 0.012
-      for (const w of t.obj.userData.wheels as THREE.Group[]) w.rotation.z -= t.dir * t.speed * dt / 0.26
+      // No dir multiplier: opposite-lane bikes are flipped with rotation.y,
+      // so local forward is +x in both lanes.
+      for (const w of t.obj.userData.wheels as THREE.Group[]) w.rotation.z -= t.speed * dt / 0.26
       ;(t.obj.userData.beam as THREE.PointLight).intensity = night * 9
     }
     for (const w of walkers) {

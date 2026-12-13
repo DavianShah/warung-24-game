@@ -179,3 +179,10 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
   fork, handlebars with mirrors, long seat, tapered exhaust, fenders,
   indicators. No brand logos or model replica. Parked bikes lean on a side
   stand.
+
+### Product packaging (shared atlas)
+- All 10 fictional brands drawn into one shared 1024x768 texture atlas
+  (4x3 cells); each product material samples its cell. Original invented
+  brands/colors/logos/layouts only, big brand type readable from 2 m.
+- Category shapes: wide noodle pouch, tall oil refill pouch, small coffee
+  sachet, pillow packets, bottles, box, sack, tray.

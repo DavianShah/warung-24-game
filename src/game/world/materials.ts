@@ -18,12 +18,14 @@ import {
   metalTexture,
   neonSignTexture,
   priceTagTexture,
-  productTexture,
+  ATLAS_COLS,
+  ATLAS_ROWS,
+  packagingAtlas,
   signTexture,
   streetGlowTexture,
   wallTexture,
 } from './textures'
-import type { Product } from '../products'
+import { PRODUCTS, type Product } from '../products'
 
 const cache = new Map<string, THREE.Material>()
 
@@ -163,11 +165,20 @@ export function fridgeGlowMaterial(): THREE.MeshBasicMaterial {
 }
 
 export function productMaterial(product: Product): THREE.MeshLambertMaterial {
-  return get(`product:${product.id}`, () =>
-    new THREE.MeshLambertMaterial({
-      map: productTexture(product.id, product.color, product.accent, product.brand, product.variant),
-    }),
-  )
+  return get(`product:${product.id}`, () => {
+    // Shared packaging atlas: one texture upload for every product; each
+    // material clones the texture transform to its atlas cell.
+    const atlas = packagingAtlas(PRODUCTS)
+    const index = Math.max(0, PRODUCTS.findIndex((p) => p.id === product.id))
+    const map = atlas.clone()
+    map.needsUpdate = true
+    map.repeat.set(1 / ATLAS_COLS, 1 / ATLAS_ROWS)
+    map.offset.set(
+      (index % ATLAS_COLS) / ATLAS_COLS,
+      1 - (Math.floor(index / ATLAS_COLS) + 1) / ATLAS_ROWS,
+    )
+    return new THREE.MeshLambertMaterial({ map })
+  })
 }
 
 export function plainMaterial(key: string, color: number): THREE.MeshLambertMaterial {
