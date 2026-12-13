@@ -9,6 +9,7 @@ import { Player } from './Player'
 import { InteractionSystem, type HitInteractable } from './InteractionSystem'
 import { buildShop } from './world/Shop'
 import { CustomerSystem } from './npc/CustomerSystem'
+import { AudioSystem } from './audio/AudioSystem'
 import { getState, subscribe, update } from './state'
 import type { ShelfStock } from './state'
 import { DitherPass } from './DitherPass'
@@ -58,6 +59,7 @@ export class Game {
   private bellSwing = 0
   private unsubscribe: () => void
   customers: CustomerSystem
+  audio: AudioSystem
   /** Latest sale, for the HUD toast. */
   onSale: ((productId: string, qty: number, total: number, customer: string) => void) | null = null
   resizeHandler = (): void => this.resize()
@@ -103,9 +105,11 @@ export class Game {
     this.customers = new CustomerSystem(this.scene, {
       onEnter: () => this.ringBell(),
       onSale: (productId, qty, total, customer) => {
+        this.audio.register()
         this.onSale?.(productId, qty, total, customer)
       },
     })
+    this.audio = new AudioSystem()
 
     canvas.addEventListener('click', this.onCanvasClick)
     document.addEventListener('pointerlockchange', this.onLockChange)
@@ -152,6 +156,7 @@ export class Game {
   /** Ring the door bell (a customer entered). */
   ringBell(): void {
     this.bellSwing = 1
+    this.audio?.bell()
   }
 
   setJoystick(x: number, y: number): void {
@@ -259,6 +264,7 @@ export class Game {
     this.input.exitPointerLock()
     this.input.dispose()
     this.unsubscribe()
+    this.audio.dispose()
     this.renderer.domElement.removeEventListener('click', this.onCanvasClick)
     document.removeEventListener('pointerlockchange', this.onLockChange)
     document.removeEventListener('visibilitychange', this.onVisibility)

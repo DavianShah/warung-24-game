@@ -20,9 +20,16 @@
 - [ ] Owner verification on laptop + phone
 - [ ] Adaptive resolution tuning on real devices
 
-## Milestone 2 — Customers
-- Customer NPCs walking in, queueing, buying.
-- Money, price setting, simple dialogue bubbles.
+## Milestone 2 — Lively warung  (Iteration 2, done pending owner review)
+- [x] Warm Indonesian palette and balanced fluorescent lighting
+- [x] Everyday props: gallons, LPG 3 kg, noodle cartons, baskets, mats,
+      sachet strips, desk fan, calendars, door bell
+- [x] Physical product placement synced with shelf stock
+- [x] Customer NPCs (walk cycle, browse, pay, leave; max 2 at once)
+- [x] Checkout: cash, cost vs price, sales log, low-stock hints
+- [x] Ambient audio (synthesised: hum, fan, street, radio) + mute/volume
+- [ ] Owner verification on laptop + phone
+- [ ] Adaptive resolution tuning on real devices
 
 ## Milestone 3 — Day / night & stock ordering
 - Time of day, supplier ordering, purchasing costs.
@@ -30,7 +37,7 @@
 
 ## Milestone 4 — Content
 - More products, more shelf types, back room, street outside.
-- Audio: ambient loop, fridge hum, radio, door chime.
+- Recorded audio if a licensed source becomes available.
 
 ## Milestone 5 — Persistence & polish
 - Optional backend/cloud saves (deferred decision).

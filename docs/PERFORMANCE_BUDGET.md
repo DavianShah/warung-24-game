@@ -75,16 +75,38 @@ Record only real numbers here, with how they were obtained.
 | Shader programs | 7 | `renderer.info.programs.length` |
 | Post-process | 1 fullscreen quad (dither + quantise + vignette) into a render target | `DitherPass` |
 | Ceiling fan | 1 animated object (rotation only) | `animations` |
+
+### 2026-12-12 Iteration 2 (warm palette, NPCs, audio, physical stock)
+
+| Item | Value | How |
+|---|---|---|
+| Scene meshes | 210 (18 InstancedMesh) | scene traversal |
+| Scene triangles | 4,238 total | geometry index counts x instances |
+| Draw calls (spawn view) | **70** | `renderer.info.render.calls` |
+| Triangles drawn (spawn view) | 2,102 | `renderer.info.render.triangles` |
+| Unique materials / geometries | 115 / 48 | scene traversal |
+| Lights | 5 (1 hemisphere + 4 point) | scene traversal |
+| Shader programs | 15 | `renderer.info.programs.length` |
+| Cost of one customer NPC | +7 draw calls, +84 triangles | measured with 2 active vs 0 |
+| Max concurrent customers | 2 | `CustomerSystem` |
+| Audio | Web Audio synthesis only, 0 audio files | `AudioSystem` |
+| Production JS | 764.72 kB (210.98 kB gzip) | `npm run build` |
+| Production CSS | 22.77 kB (5.04 kB gzip) | `npm run build` |
+| `dist/` total | 784 KB | `du -sh` |
 | Desktop FPS | **not verified** | needs a real browser on a GPU |
 | Mobile FPS | **not verified** | needs a real device |
 
-> The scene is far inside budget (43 of 80 draw calls, ~2k of 60k triangles),
-> so there is plenty of room for denser shelves and more props. FPS cannot be
-> measured on the headless VPS (software rendering, hidden page throttles
-> `requestAnimationFrame`); it will be filled in after the owner tests on a
-> laptop and a phone.
+Notes:
+- Product meshes are persistent InstancedMesh slots (one draw call per
+  product per fixture) with capacity pre-allocated, so restocking and selling
+  never reallocate geometry or materials.
+- Material count rose from 64 to 115 because every product on every fixture
+  is its own instanced slot; they share the cached per-product material, so
+  the rise is from new props (baskets, LPG, gallons), not duplicates.
+- FPS still cannot be measured on this VPS (headless, software rendering,
+  hidden-page throttling). The owner must check on a real device.
 
-Note on the JS bundle: Three.js is ~600 KB of the 739 KB raw size. Splitting
+Note on the JS bundle: Three.js is ~600 KB of the 765 KB raw size. Splitting
 the Three.js chunk (manualChunks) or lazy-loading the game after the start
 screen are the obvious next wins if load time matters on 4G.
 

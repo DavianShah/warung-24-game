@@ -5,7 +5,7 @@ Madura-style neighborhood grocery store (warung kelontong).
 
 - Stack: Vite + React + TypeScript + Three.js + Tailwind CSS
 - Target: desktop browsers, Android Chrome, iOS Safari (landscape)
-- Status: Milestone 1 — playable vertical slice (one shop interior)
+- Status: Iteration 2 — lively warung (customers, sales, audio, Indonesian props)
 
 ## Quick start
 
@@ -34,10 +34,18 @@ npm run preview     # serve dist/ locally on 127.0.0.1:4173
 ## Controls
 
 Desktop: WASD / arrow keys to move, mouse look (click to lock pointer),
-Shift to sprint, E to interact, Esc to release the pointer.
+Shift to sprint, E to interact, Esc to release the pointer, M to mute,
+[ and ] to change volume, F3 for the performance overlay.
 
 Mobile: left virtual joystick to move, drag on the right half to look,
-tap an interactable to interact. Landscape orientation recommended.
+tap the E button to interact. Landscape orientation recommended.
+
+## Gameplay
+
+- Walk to a shelf, fridge, glass display or the counter and press E.
+- Restock shelves from the warehouse (Gudang) in the panel.
+- Customers walk in, buy only what is on a shelf, and pay at the counter.
+- Cash, sales history and low-stock warnings are on the counter panel.
 
 ## Documents
 

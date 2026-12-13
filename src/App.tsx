@@ -5,6 +5,7 @@ import InteractPrompt from './components/InteractPrompt'
 import InventoryPanel from './components/InventoryPanel'
 import CounterPanel from './components/CounterPanel'
 import { CashHud, SaleToast } from './components/SaleToast'
+import AudioControls from './components/AudioControls'
 import TouchControls from './components/TouchControls'
 import DebugOverlay from './components/DebugOverlay'
 import StartScreen from './components/StartScreen'
@@ -44,6 +45,7 @@ export default function App() {
 
   const start = () => {
     setStarted(true)
+    gameRef.current?.audio.start()
     if (!touch) gameRef.current?.input.requestPointerLock()
   }
 
@@ -77,6 +79,7 @@ export default function App() {
       {started && !paused && <InteractPrompt target={target} touch={touch} />}
       {started && <CashHud />}
       {started && <SaleToast />}
+      {started && <AudioControls audio={gameRef.current?.audio ?? null} />}
       <DebugOverlay stats={stats} visible={debug} />
 
       {touch && started && !paused && (
