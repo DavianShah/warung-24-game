@@ -106,7 +106,14 @@ export interface RiggedPerson {
   update: (dt: number, moving: boolean) => void
 }
 
-function accessoryMesh(cfg: CharacterConfig): { head?: THREE.Group; hips?: THREE.Group } {
+function accessoryMesh(
+  cfg: CharacterConfig,
+  headSize: THREE.Vector3,
+  hipWidth: number,
+): { head?: THREE.Group; hips?: THREE.Group } {
+  // Dimensions derived from the measured head mesh bounds, not guesses.
+  const headR = Math.max(headSize.x, headSize.z) / 2
+  const headH = headSize.y
   const mat = (color: number) => new THREE.MeshLambertMaterial({ color })
   const head = new THREE.Group()
   const hips = new THREE.Group()
@@ -122,9 +129,9 @@ function accessoryMesh(cfg: CharacterConfig): { head?: THREE.Group; hips?: THREE
   switch (cfg.accessory) {
     case 'peci-sarung':
     case 'batik-peci': {
-      add(head, new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.115, 0.11, 12), mat(0x1c1c22)), 0, 0.16, 0)
+      add(head, new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.9, headR * 0.98, headH * 0.42, 12), mat(0x1c1c22)), 0, headH * 0.42, 0)
       const sarung = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.21, 0.24, 0.62, 12, 1, true),
+        new THREE.CylinderGeometry(hipWidth * 0.62, hipWidth * 0.72, 0.62, 12, 1, true),
         new THREE.MeshLambertMaterial({
           map: clothingTexture('sarung', '#2e5e4a', '#d9c98a'),
           side: THREE.DoubleSide,
@@ -136,19 +143,19 @@ function accessoryMesh(cfg: CharacterConfig): { head?: THREE.Group; hips?: THREE
     case 'hijab':
     case 'hijab-daster': {
       const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.145, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62),
+        new THREE.SphereGeometry(headR * 1.14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68),
         mat(cfg.accent),
       )
-      dome.scale.set(0.98, 1.12, 1.04)
-      add(head, dome, 0, 0.045, -0.015)
+      dome.scale.set(1, headH / (headR * 2) + 0.18, 1.04)
+      add(head, dome, 0, headH * 0.1, -headR * 0.08)
       const drape = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.16, 0.24, 0.42, 12, 1, true, Math.PI * 0.72, Math.PI * 1.56),
+        new THREE.CylinderGeometry(headR * 1.18, headR * 1.75, 0.42, 12, 1, true, Math.PI * 0.72, Math.PI * 1.56),
         new THREE.MeshLambertMaterial({ color: cfg.accent, side: THREE.DoubleSide }),
       )
-      add(head, drape, 0, -0.16, -0.02)
+      add(head, drape, 0, -headH * 0.42, -headR * 0.1)
       if (cfg.accessory === 'hijab-daster') {
         const skirt = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.2, 0.3, 0.72, 12, 1, true),
+          new THREE.CylinderGeometry(hipWidth * 0.6, hipWidth * 0.9, 0.72, 12, 1, true),
           new THREE.MeshLambertMaterial({
             map: clothingTexture('daster', '#7a3a5e', '#f2b8c6'),
             side: THREE.DoubleSide,
@@ -160,7 +167,7 @@ function accessoryMesh(cfg: CharacterConfig): { head?: THREE.Group; hips?: THREE
     }
     case 'daster': {
       const skirt = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.2, 0.3, 0.72, 12, 1, true),
+        new THREE.CylinderGeometry(hipWidth * 0.6, hipWidth * 0.9, 0.72, 12, 1, true),
         new THREE.MeshLambertMaterial({
           map: clothingTexture('daster', '#2e6b5e', '#f7d34a'),
           side: THREE.DoubleSide,
@@ -171,22 +178,22 @@ function accessoryMesh(cfg: CharacterConfig): { head?: THREE.Group; hips?: THREE
     }
     case 'ojek': {
       const helmet = new THREE.Mesh(
-        new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+        new THREE.SphereGeometry(headR * 1.2, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
         mat(cfg.accent),
       )
-      add(head, helmet, 0, 0.06, 0)
+      add(head, helmet, 0, headH * 0.14, 0)
       break
     }
     case 'school': {
-      add(head, new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.12, 0.07, 12), mat(cfg.accent)), 0, 0.15, 0)
+      add(head, new THREE.Mesh(new THREE.CylinderGeometry(headR * 0.98, headR * 1.02, headH * 0.3, 12), mat(cfg.accent)), 0, headH * 0.4, 0)
       const brim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.015, 0.1), mat(cfg.accent))
-      add(head, brim, 0, 0.125, 0.15)
+      add(head, brim, 0, headH * 0.3, headR * 1.15)
       break
     }
     case 'cap': {
-      add(head, new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.125, 0.08, 12), mat(cfg.accent)), 0, 0.15, 0)
+      add(head, new THREE.Mesh(new THREE.CylinderGeometry(headR, headR * 1.04, headH * 0.34, 12), mat(cfg.accent)), 0, headH * 0.4, 0)
       const brim = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.015, 0.11), mat(cfg.accent))
-      add(head, brim, 0, 0.12, 0.16)
+      add(head, brim, 0, headH * 0.28, headR * 1.2)
       break
     }
   }
@@ -207,12 +214,31 @@ export function buildRiggedPerson(cfg: CharacterConfig): RiggedPerson | null {
       obj.castShadow = true
       const recolor = (m: THREE.Material): THREE.Material => {
         const c = m.clone() as THREE.MeshStandardMaterial
-        const name = m.name.toLowerCase()
-        if (name.includes('skin')) c.color.set(cfg.skin)
-        else if (name.includes('hair') || name.includes('eyebrow')) c.color.set(cfg.hair)
-        else if (name.includes('eye')) c.color.set(0x1c1c1c)
-        else if (name.includes('white') || name.includes('red') || name.includes('lime') || name.includes('gold')) c.color.set(cfg.shirt)
-        else c.color.set(cfg.pants)
+        // Named materials kept separate in the re-export (no palette
+        // merging): male White/Red_Dark/LightBrown/Skin/Skin_Darker/
+        // Eyebrows/Eye/Hair/LightBlue, female Skin/Red/Brown/LimeGreen/Gold.
+        c.metalness = 0
+        c.roughness = 1
+        switch (m.name) {
+          case 'Skin':
+          case 'Skin_Darker':
+            c.color.set(cfg.skin)
+            break
+          case 'Hair':
+          case 'Eyebrows':
+          case 'Brown':
+            c.color.set(cfg.hair)
+            break
+          case 'Eye':
+            c.color.set(0x1c1c1c)
+            break
+          case 'LightBrown':
+          case 'LightBlue':
+            c.color.set(cfg.pants)
+            break
+          default:
+            c.color.set(cfg.shirt)
+        }
         if (cfg.accessory === 'batik-peci' && c.color.getHex() === cfg.shirt) {
           c.map = clothingTexture('batik', '#8a5a2e', '#d9a441')
         }
@@ -223,9 +249,40 @@ export function buildRiggedPerson(cfg: CharacterConfig): RiggedPerson | null {
   })
   const headBone = group.getObjectByName('Head')
   const hipsBone = group.getObjectByName('Hips')
-  const acc = accessoryMesh(cfg)
-  if (acc.head && headBone) headBone.add(acc.head)
-  if (acc.hips && hipsBone) hipsBone.add(acc.hips)
+  // Measure the actual head/leg mesh bounds in bind pose and place
+  // accessories from those values (bone-local), not guessed offsets.
+  group.updateMatrixWorld(true)
+  const boundsOf = (needle: string): THREE.Box3 | null => {
+    let found: THREE.Box3 | null = null
+    group.traverse((o) => {
+      if (!found && o instanceof THREE.Mesh && o.name.toLowerCase().includes(needle)) {
+        found = new THREE.Box3().setFromObject(o)
+      }
+    })
+    return found
+  }
+  const headBounds = boundsOf('head')
+  const legBounds = boundsOf('legs')
+  const headSize = headBounds
+    ? headBounds.getSize(new THREE.Vector3())
+    : new THREE.Vector3(0.24, 0.3, 0.24)
+  const hipWidth = legBounds ? legBounds.getSize(new THREE.Vector3()).x : 0.34
+  const acc = accessoryMesh(cfg, headSize, hipWidth)
+  if (acc.head && headBone) {
+    if (headBounds) {
+      const center = headBounds.getCenter(new THREE.Vector3())
+      acc.head.position.copy(headBone.worldToLocal(center.clone()))
+    }
+    headBone.add(acc.head)
+  }
+  if (acc.hips && hipsBone) {
+    if (legBounds) {
+      const top = legBounds.getCenter(new THREE.Vector3())
+      top.y = legBounds.max.y
+      acc.hips.position.copy(hipsBone.worldToLocal(top.clone()))
+    }
+    hipsBone.add(acc.hips)
+  }
 
   const mixer = new THREE.AnimationMixer(group)
   const idleClip = src.clips.find((c) => c.name.endsWith('|Idle'))
