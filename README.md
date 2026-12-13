@@ -141,3 +141,8 @@ No backend, no analytics, no network calls at runtime. Progress is stored in
 - Daster skirt and sarung now sway with the walk cycle (waist pivot) and
   legs take shorter steps under cloth, so feet no longer poke out of a
   frozen garment.
+
+### Customer pacing
+- Customers now come one by one: the next arrival is scheduled only after
+  the previous customer has fully left, with a random 7-22 s quiet gap
+  (first customer after 3-9 s). Arrival position and walking speed vary.
