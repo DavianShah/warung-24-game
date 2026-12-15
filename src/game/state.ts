@@ -72,7 +72,10 @@ export interface GameState {
   stage: number
   day: number
   owned: string[]
-  stats: { served: number; earned: number }
+  stats: { served: number; earned: number; restocked: number; byProduct: Record<string, number> }
+  introSeen: boolean
+  questStep: number
+  sideQuest: number
   player: { x: number; z: number; yaw: number; pitch: number }
 }
 
@@ -97,7 +100,10 @@ function defaultState(): GameState {
     stage: 3,
     day: 1,
     owned: [],
-    stats: { served: 0, earned: 0 },
+    stats: { served: 0, earned: 0, restocked: 0, byProduct: {} },
+    introSeen: false,
+    questStep: 0,
+    sideQuest: 0,
     player: { x: 0, z: 0.6, yaw: 0, pitch: 0 },
   }
 }
@@ -119,8 +125,19 @@ function loadState(): GameState {
     if (isFiniteNumber(parsed.day)) base.day = Math.max(1, Math.floor(parsed.day))
     if (Array.isArray(parsed.owned)) base.owned = parsed.owned.filter((o) => typeof o === 'string')
     if (parsed.stats && isFiniteNumber(parsed.stats.served) && isFiniteNumber(parsed.stats.earned)) {
-      base.stats = { served: Math.max(0, Math.floor(parsed.stats.served)), earned: Math.max(0, Math.floor(parsed.stats.earned)) }
+      base.stats.served = Math.max(0, Math.floor(parsed.stats.served))
+      base.stats.earned = Math.max(0, Math.floor(parsed.stats.earned))
+      if (isFiniteNumber(parsed.stats.restocked)) base.stats.restocked = Math.max(0, Math.floor(parsed.stats.restocked))
+      if (parsed.stats.byProduct && typeof parsed.stats.byProduct === 'object') {
+        for (const [k, v] of Object.entries(parsed.stats.byProduct)) {
+          if (isFiniteNumber(v)) base.stats.byProduct[k] = Math.max(0, Math.floor(v))
+        }
+      }
     }
+    // Existing saves skip the intro; only brand-new players see the story.
+    base.introSeen = typeof parsed.introSeen === 'boolean' ? parsed.introSeen : true
+    if (isFiniteNumber(parsed.questStep)) base.questStep = Math.max(0, Math.floor(parsed.questStep))
+    if (isFiniteNumber(parsed.sideQuest)) base.sideQuest = Math.max(0, Math.floor(parsed.sideQuest))
     if (isFiniteNumber(parsed.cash)) base.cash = Math.max(0, Math.floor(parsed.cash))
     if (Array.isArray(parsed.sales)) {
       base.sales = parsed.sales
@@ -253,6 +270,7 @@ export function refillShelf(fixtureId: string, productId: string, amount: number
   const bought = Math.max(0, Math.min(Math.floor(amount), room, affordable))
   if (bought === 0) return 0
   update((draft) => {
+    draft.stats.restocked += bought
     draft.fixtures[fixtureId][productId] = current + bought
     draft.cash -= bought * product.cost
   })
@@ -291,6 +309,7 @@ export function recordSale(lines: OrderLine[], customer: string): SaleRecord[] |
     draft.cash += total
     draft.stats.served += 1
     draft.stats.earned += total
+    for (const l of lines) draft.stats.byProduct[l.productId] = (draft.stats.byProduct[l.productId] ?? 0) + l.qty
     draft.sales = [...records.slice().reverse(), ...draft.sales].slice(0, 20)
   })
   return records

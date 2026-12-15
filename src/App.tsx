@@ -11,6 +11,9 @@ import TouchControls from './components/TouchControls'
 import DebugOverlay from './components/DebugOverlay'
 import StartScreen from './components/StartScreen'
 import OrderTicket from './components/OrderTicket'
+import IntroStory from './components/IntroStory'
+import QuestHud from './components/QuestHud'
+import { getState } from './game/state'
 import type { HitInteractable } from './game/InteractionSystem'
 import type { Game } from './game/Game'
 import type { CustomerOrder } from './game/state'
@@ -27,6 +30,7 @@ export default function App() {
   const [queueLength, setQueueLength] = useState(0)
   const [lockPending, setLockPending] = useState(false)
   const [clock, setClock] = useState('09:00')
+  const [intro, setIntro] = useState(() => !getState().introSeen)
   const gameRef = useRef<Game | null>(null)
   const touch = useRef(window.matchMedia('(pointer: coarse)').matches).current
 
@@ -159,7 +163,9 @@ export default function App() {
         openFixture && <InventoryPanel fixtureId={openFixture} onClose={closePanel} />
       )}
 
-      {!started && <StartScreen touch={touch} locked={false} onStart={start} />}
+      {!started && !intro && <StartScreen touch={touch} locked={false} onStart={start} />}
+      {intro && <IntroStory onDone={() => setIntro(false)} />}
+      {started && <QuestHud />}
       {started && (
         <div className="price-tag pointer-events-none absolute right-3 top-[4.25rem] z-10 rounded-sm px-2.5 py-1 font-mono text-sm font-black">
           {clock}
