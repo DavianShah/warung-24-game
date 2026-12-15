@@ -424,8 +424,8 @@ export function productPile(
 
 /** Speech bubble sprite texture: white rounded box with a tail. */
 export function bubbleTexture(color = '#f7f2e4'): THREE.CanvasTexture {
-  const w = 64
-  const h = 48
+  const w = 256
+  const h = 192
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -433,6 +433,7 @@ export function bubbleTexture(color = '#f7f2e4'): THREE.CanvasTexture {
   ctx.clearRect(0, 0, w, h)
   ctx.fillStyle = color
   ctx.strokeStyle = '#2a2722'
+  ctx.scale(4, 4) // path authored at 64x48, rendered at 256x192 for readable text
   ctx.lineWidth = 2
   // Rounded top box + triangular tail.
   ctx.beginPath()
