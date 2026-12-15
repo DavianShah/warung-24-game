@@ -8,7 +8,7 @@ import { PRODUCTS } from './products'
 import { FIXTURES } from './fixtures'
 
 export const SAVE_KEY = 'warung24.save.v1'
-const SAVE_VERSION = 1
+const SAVE_VERSION = 2
 
 export type ShelfStock = Record<string, number>
 
@@ -68,6 +68,11 @@ export interface GameState {
   fixtures: Record<string, ShelfStock>
   /** Completed transactions, newest first */
   sales: SaleRecord[]
+  /** Progression stage (0 lapak .. 5 warung impian); v1 saves migrate to 3. */
+  stage: number
+  day: number
+  owned: string[]
+  stats: { served: number; earned: number }
   player: { x: number; z: number; yaw: number; pitch: number }
 }
 
@@ -89,6 +94,10 @@ function defaultState(): GameState {
     cash: STARTING_CASH,
     fixtures,
     sales: [],
+    stage: 3,
+    day: 1,
+    owned: [],
+    stats: { served: 0, earned: 0 },
     player: { x: 0, z: 0.6, yaw: 0, pitch: 0 },
   }
 }
@@ -104,7 +113,14 @@ function loadState(): GameState {
     const raw = localStorage.getItem(SAVE_KEY)
     if (!raw) return base
     const parsed = JSON.parse(raw) as Partial<GameState>
-    if (parsed?.version !== SAVE_VERSION) return base
+    // Migrator: v1 (and any older/unknown) saves keep cash/stock/sales/pose;
+    // new v2 fields default. Never silently wipe a player's progress.
+    if (isFiniteNumber(parsed.stage)) base.stage = Math.max(0, Math.min(5, Math.floor(parsed.stage)))
+    if (isFiniteNumber(parsed.day)) base.day = Math.max(1, Math.floor(parsed.day))
+    if (Array.isArray(parsed.owned)) base.owned = parsed.owned.filter((o) => typeof o === 'string')
+    if (parsed.stats && isFiniteNumber(parsed.stats.served) && isFiniteNumber(parsed.stats.earned)) {
+      base.stats = { served: Math.max(0, Math.floor(parsed.stats.served)), earned: Math.max(0, Math.floor(parsed.stats.earned)) }
+    }
     if (isFiniteNumber(parsed.cash)) base.cash = Math.max(0, Math.floor(parsed.cash))
     if (Array.isArray(parsed.sales)) {
       base.sales = parsed.sales
@@ -155,6 +171,8 @@ function emit(): void {
   for (const fn of listeners) fn()
 }
 
+ensurePlayable() // rescue a soft-locked save on load
+
 /** Persist to localStorage (debounced). */
 export function saveNow(): void {
   try {
@@ -177,6 +195,41 @@ export function update(mutator: (draft: GameState) => void): void {
   mutator(state)
   emit()
   scheduleSave()
+}
+
+/**
+ * Anti-softlock: empty shelves + cash below the cheapest modal used to mean
+ * no customers ever again. The agen lends modal bantuan so play can resume.
+ * Returns the grant amount (0 if not needed).
+ */
+export function ensurePlayable(): number {
+  const totalStock = Object.values(state.fixtures).reduce(
+    (sum, stock) => sum + Object.values(stock).reduce((a, b) => a + b, 0), 0)
+  const cheapest = Math.min(...PRODUCTS.map((p) => p.cost))
+  if (totalStock > 0 || state.cash >= cheapest) return 0
+  const grant = 50000
+  update((draft) => { draft.cash += grant })
+  return grant
+}
+
+export function exportSave(): string {
+  return JSON.stringify(state, null, 2)
+}
+
+/** Import a previously exported save. Returns false if the JSON is invalid. */
+export function importSave(json: string): boolean {
+  try {
+    const parsed = JSON.parse(json) as Partial<GameState>
+    if (!parsed || typeof parsed !== 'object' || !isFiniteNumber(parsed.cash)) return false
+    localStorage.setItem(SAVE_KEY, json)
+    state = loadState()
+    ensurePlayable()
+    emit()
+    saveNow()
+    return true
+  } catch {
+    return false
+  }
 }
 
 export function resetProgress(): void {
@@ -236,6 +289,8 @@ export function recordSale(lines: OrderLine[], customer: string): SaleRecord[] |
   const total = records.reduce((sum, r) => sum + r.total, 0)
   update((draft) => {
     draft.cash += total
+    draft.stats.served += 1
+    draft.stats.earned += total
     draft.sales = [...records.slice().reverse(), ...draft.sales].slice(0, 20)
   })
   return records
