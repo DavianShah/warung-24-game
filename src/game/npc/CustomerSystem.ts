@@ -435,8 +435,8 @@ export class CustomerSystem {
     // Speech bubble sprite above the head, redrawn when the order changes.
     const tex = bubbleTexture()
     const bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, transparent: true }))
-    bubble.position.set(0.0, 1.85, 0)
-    bubble.scale.set(0.52, 0.39, 1)
+    bubble.position.set(0.0, 2.0, 0)
+    bubble.scale.set(0.82, 0.615, 1) // bigger: order text was cut off at 0.52 wide
     person.group.add(bubble)
 
     this.actors.push({
@@ -470,6 +470,8 @@ export class CustomerSystem {
     const w = canvas.width
     const h = canvas.height
     ctx.clearRect(0, 0, w, h)
+    ctx.save()
+    ctx.scale(4, 4) // bubble path authored at 64x48 on a 256x192 canvas
     // Bubble body with tail (same shape as bubbleTexture).
     ctx.fillStyle = '#f7f2e4'
     ctx.strokeStyle = '#2a2722'
@@ -490,16 +492,23 @@ export class CustomerSystem {
     ctx.closePath()
     ctx.fill()
     ctx.stroke()
-    // Order text, one product per line, abbreviated so it fits.
+    ctx.restore()
+    // Order text: big, bold, auto-shrunk so no line is ever cut off.
     ctx.fillStyle = '#26221c'
-    ctx.font = 'bold 8px monospace'
     ctx.textAlign = 'left'
     // All lines: hiding the third item behind "..." made orders unreadable
     // without opening the counter panel.
     order.order.slice(0, 3).forEach((line, i) => {
       const p = PRODUCT_MAP[line.productId]
-      const name = (p?.brand ?? line.productId).split(' ')[0].slice(0, 9)
-      ctx.fillText(`${name} x${line.qty}`, 9, 13 + i * 9)
+      const name = (p?.brand ?? line.productId).split(' ')[0]
+      const text = `${name} x${line.qty}`
+      let size = 40
+      ctx.font = `900 ${size}px sans-serif`
+      while (ctx.measureText(text).width > w - 36 && size > 20) {
+        size -= 2
+        ctx.font = `900 ${size}px sans-serif`
+      }
+      ctx.fillText(text, 20, 52 + i * 44)
     })
     tex.needsUpdate = true
   }
