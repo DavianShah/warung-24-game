@@ -27,7 +27,7 @@ export const FIXTURES: FixtureDef[] = [
     label: 'Rak Sembako',
     kind: 'shelf',
     products: ['beras', 'minyak-goreng', 'telur', 'sabun', 'deterjen'],
-    capacity: 8,
+    capacity: 12, // same density as rak-makanan; 8 read half-empty
   },
   {
     id: 'etalase',
