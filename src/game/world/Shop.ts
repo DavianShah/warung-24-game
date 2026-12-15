@@ -279,6 +279,11 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   awning.rotation.x = 0.13
   awning.castShadow = true
   group.add(awning)
+  // Cream underside so the awning light pools warm, not saturated green.
+  const awningUnder = boxMesh(W + 0.88, 0.02, 2.28, plainMaterial('kanopi-under', 0xe8dcc0))
+  at(awningUnder, 0, 2.785, D / 2 + 1.05)
+  awningUnder.rotation.x = 0.13
+  group.add(awningUnder)
   const awningEdge = boxMesh(W + 0.9, 0.22, 0.05, plainMaterial('kanopi-edge', 0xf5b921))
   at(awningEdge, 0, 2.62, D / 2 + 2.18)
   group.add(awningEdge)
@@ -306,8 +311,8 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
     bulbMesh.position.set(bx, 2.55, D / 2 + 1.5)
     group.add(bulbMesh)
   }
-  const awningLight = new THREE.PointLight(0xffc478, 9, 9, 1.6)
-  awningLight.position.set(0, 2.45, D / 2 + 1.4)
+  const awningLight = new THREE.PointLight(0xffc478, 5, 9, 1.9)
+  awningLight.position.set(0, 2.05, D / 2 + 1.4) // lower+dimmer: no green pool on awning underside
   group.add(awningLight)
   lights.push(awningLight)
   // Foundation step + exterior posters + AC unit on the side wall.
@@ -683,8 +688,9 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(tail, -0.22, 0.05, 0.12)
   tail.rotation.y = 0.7
   cat.add(tail)
-  at(cat, W / 2 - 0.5, 0.32, -0.15)
-  cat.rotation.y = -0.5
+  at(cat, W / 2 - 0.95, 0.31, -0.15) // on the front sack, visible
+  cat.rotation.y = -0.12
+  cat.scale.setScalar(0.82) // fits the 0.26-deep sack without overhang
   cat.userData.tail = tail
   cat.userData.body = catBody
   group.add(cat)
