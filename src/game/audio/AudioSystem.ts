@@ -260,6 +260,24 @@ export class AudioSystem {
     this.blip(110, 0.18, 'triangle', 0.09, 70)
   }
 
+  /** Coins / kembalian clink. */
+  coin(): void {
+    this.blip(3136, 0.12, 'sine', 0.07)
+    setTimeout(() => this.blip(3951, 0.16, 'sine', 0.06), 70)
+    setTimeout(() => this.blip(2637, 0.2, 'sine', 0.05), 150)
+  }
+
+  /** Soft two-note customer greeting blip. */
+  greeting(): void {
+    this.blip(660, 0.12, 'sine', 0.05, 880)
+    setTimeout(() => this.blip(880, 0.14, 'sine', 0.045, 990), 130)
+  }
+
+  /** Footstep: short low noise tap. */
+  step(): void {
+    this.blip(90, 0.07, 'triangle', 0.035, 60)
+  }
+
   setVolume(v: number): void {
     this.volume = Math.min(1, Math.max(0, v))
     if (this.master && !this.muted) this.master.gain.value = this.volume

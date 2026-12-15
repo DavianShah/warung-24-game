@@ -66,7 +66,7 @@ export interface ShopResult {
   colliders: THREE.Box3[]
   lights: THREE.Light[]
   /** Objects animated by the game loop (e.g. the ceiling fan). */
-  animations: { object: THREE.Object3D; speed: number }[]
+  animations: { object: THREE.Object3D; speed: number; kind?: 'spin' | 'cat' }[]
   /** Redraw the physical products on every fixture from the current stock. */
   syncStock: (stock: Record<string, ShelfStock>) => void
   /** Door bell objects the game can ring when someone enters. */
@@ -178,7 +178,7 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   const colliders: THREE.Box3[] = []
   const pendingColliders: THREE.Object3D[] = []
   const lights: THREE.Light[] = []
-  const animations: { object: THREE.Object3D; speed: number }[] = []
+  const animations: { object: THREE.Object3D; speed: number; kind?: 'spin' | 'cat' }[] = []
   // Physical product slots, keyed by fixture -> product. Redrawn by syncStock.
   const slots = new Map<string, ProductSlots>()
   const syncStock = (next: Record<string, ShelfStock>): void => {
@@ -691,7 +691,10 @@ export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
   at(cat, W / 2 - 0.95, 0.31, -0.15) // on the front sack, visible // centred on the sack, aligned with it
   cat.rotation.y = -0.12
   cat.scale.setScalar(0.82) // fits the 0.26-deep sack without overhang
+  cat.userData.tail = tail
+  cat.userData.body = catBody
   group.add(cat)
+  animations.push({ object: cat, speed: 1, kind: 'cat' })
 
   // ------------------------------------------------- reference-photo density
   // Renceng snack bunches: inflated chip pillows clustered and hanging from

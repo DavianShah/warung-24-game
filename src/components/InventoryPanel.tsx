@@ -101,7 +101,7 @@ export default function InventoryPanel({ fixtureId, onClose }: Props) {
                     <button
                       className="rounded-md border border-warung-green bg-warung-green/15 px-2 py-1.5 text-[11px] font-semibold text-warung-green hover:bg-warung-green/30 disabled:opacity-30"
                       disabled={!canBuy}
-                      onClick={() => refillShelf(fixtureId, pid, 1)}
+                      onClick={() => { if (refillShelf(fixtureId, pid, 1) > 0) window.dispatchEvent(new CustomEvent('warung-sfx', { detail: 'cardboard' })) }}
                       title={`Beli 1 dari agen · ${formatRupiah(product.cost)}`}
                     >
                       Isi stok
@@ -109,7 +109,7 @@ export default function InventoryPanel({ fixtureId, onClose }: Props) {
                     <button
                       className="rounded-md border border-[#9a6a00]/60 bg-warung-amber/25 px-2 py-1.5 text-[11px] font-semibold text-[#7a5200] hover:bg-warung-amber/45 disabled:opacity-30"
                       disabled={onShelf <= 0 || !canCarry(pid)}
-                      onClick={() => collectProduct(pid, 1, takeFromShelf)}
+                      onClick={() => { collectProduct(pid, 1, takeFromShelf); window.dispatchEvent(new CustomEvent('warung-sfx', { detail: 'packaging' })) }}
                     >
                       Ambil
                     </button>

@@ -62,10 +62,19 @@ export class Game {
   private disposed = false
   private statsTimer = 0
   private dither: DitherPass
-  private animations: { object: THREE.Object3D; speed: number }[] = []
+  private animations: { object: THREE.Object3D; speed: number; kind?: 'spin' | 'cat' }[] = []
   private syncStock: (stock: Record<string, ShelfStock>) => void
   private bell: { mesh: THREE.Object3D; rest: number }
   private bellSwing = 0
+  private stepTimer = 0
+  private elapsed = 0
+  private lastPose = { x: 0, z: 0 }
+  private onSfx = (e: Event): void => {
+    const kind = (e as CustomEvent<string>).detail
+    if (kind === 'packaging') this.audio.packaging()
+    else if (kind === 'cardboard') this.audio.cardboard()
+    else if (kind === 'coin') this.audio.coin()
+  }
   private unsubscribe: () => void
   private unsubscribeBasket: () => void
   private counterTray: THREE.Group
@@ -155,13 +164,14 @@ export class Game {
     this.player.restore(state.player)
     this.interaction = new InteractionSystem(shop.interactables)
     this.customers = new CustomerSystem(this.scene, {
-      onEnter: () => this.ringBell(),
+      onEnter: () => { this.ringBell(); this.audio.greeting() },
       onFrontChange: (order) => this.onFrontChange?.(order),
       onCancel: (order) => this.onCustomerCancel?.(order),
     })
     this.service = new ServiceSystem(this.customers)
     this.service.setSaleHandler((order, total) => {
       this.audio.register()
+      this.audio.coin()
       const summary = order.order
         .map((l) => `${PRODUCT_MAP[l.productId]?.brand ?? l.productId}${l.qty > 1 ? ` ×${l.qty}` : ''}`)
         .join(', ')
@@ -174,6 +184,8 @@ export class Game {
       this.redrawTray()
     })
     this.audio = new AudioSystem()
+    // Panels dispatch 'warung-sfx' so UI actions can make noise.
+    window.addEventListener('warung-sfx', this.onSfx)
 
     canvas.addEventListener('click', this.onCanvasClick)
     document.addEventListener('pointerlockchange', this.onLockChange)
@@ -308,6 +320,15 @@ export class Game {
       this.input.clearPending()
     } else {
       this.player.update(dt, this.input)
+      // Footsteps while actually moving.
+      const poseNow = this.player.getPose()
+      const moved = Math.hypot(poseNow.x - this.lastPose.x, poseNow.z - this.lastPose.z)
+      this.lastPose = { x: poseNow.x, z: poseNow.z }
+      this.stepTimer -= dt
+      if (moved > 0.001 && this.stepTimer <= 0) {
+        this.audio.step()
+        this.stepTimer = 0.38
+      }
       this.customers.update(dt)
       if (this.input.consumeInteract()) {
         const hit = this.interaction.fromCenter(this.camera)
@@ -326,7 +347,7 @@ export class Game {
 
     // Day/night cycle + living street, even while a panel is open.
     this.hours = (this.hours + dt / SECONDS_PER_HOUR) % 24
-    const daylight = this.environment.update(dt, this.hours)
+    const daylight = this.environment.update(dt, this.hours, this.player.getPose())
     // Interior fluorescents matter most at night; ease them down by day.
     for (const light of this.shopLights) {
       if (light instanceof THREE.PointLight) light.intensity = (light.userData.base ??= light.intensity) * (1.15 - daylight * 0.45)
@@ -336,7 +357,18 @@ export class Game {
 
     this.player.applyToCamera(this.camera)
     // Cheap world animations (the ceiling fan): rotation only, no allocations.
-    for (const anim of this.animations) anim.object.rotation.y += anim.speed * dt
+    this.elapsed = (this.elapsed ?? 0) + dt
+    for (const anim of this.animations) {
+      if (anim.kind === 'cat') {
+        // Breathing + occasional tail flick.
+        const body = anim.object.userData.body as THREE.Mesh
+        const tail = anim.object.userData.tail as THREE.Object3D
+        body.scale.y = 0.55 + Math.sin(this.elapsed * 2.2) * 0.03
+        tail.rotation.y = 0.7 + Math.max(0, Math.sin(this.elapsed * 0.9)) ** 8 * Math.sin(this.elapsed * 14) * 0.5
+      } else {
+        anim.object.rotation.y += anim.speed * dt
+      }
+    }
     // Door bell: a damped swing after a customer enters.
     if (this.bellSwing > 0) {
       this.bellSwing = Math.max(0, this.bellSwing - dt * 1.6)
