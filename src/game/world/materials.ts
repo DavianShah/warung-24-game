@@ -172,10 +172,15 @@ export function productMaterial(product: Product): THREE.MeshLambertMaterial {
     const index = Math.max(0, PRODUCTS.findIndex((p) => p.id === product.id))
     const map = atlas.clone()
     map.needsUpdate = true
-    map.repeat.set(1 / ATLAS_COLS, 1 / ATLAS_ROWS)
+    // Anti-glitch: linear magnification + anisotropy stop shimmer while
+    // walking; inset UVs a hair so mipmaps never bleed neighbouring cells.
+    map.magFilter = THREE.LinearFilter
+    map.anisotropy = 8
+    const pad = 0.002
+    map.repeat.set(1 / ATLAS_COLS - pad * 2, 1 / ATLAS_ROWS - pad * 2)
     map.offset.set(
-      (index % ATLAS_COLS) / ATLAS_COLS,
-      1 - (Math.floor(index / ATLAS_COLS) + 1) / ATLAS_ROWS,
+      (index % ATLAS_COLS) / ATLAS_COLS + pad,
+      1 - (Math.floor(index / ATLAS_COLS) + 1) / ATLAS_ROWS + pad,
     )
     return new THREE.MeshLambertMaterial({ map })
   })
