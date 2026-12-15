@@ -11,7 +11,7 @@
 import * as THREE from 'three'
 import { PRODUCT_MAP, PRODUCTS } from '../products'
 import type { CustomerOrder, OrderLine } from '../state'
-import { totalShelfStock } from '../state'
+import { ensurePlayable, totalShelfStock } from '../state'
 import { bubbleTexture } from '../world/props'
 import { clothingTexture, faceTexture } from '../world/textures'
 import {
@@ -416,6 +416,7 @@ export class CustomerSystem {
     // Empty shelves: nobody comes in asking for nothing.
     if (order.length === 0) {
       this.scene.remove(person.group)
+      ensurePlayable() // agen modal bantuan if soft-locked; player restocks
       return
     }
     const maxPatience = BASE_PATIENCE + order.reduce((s, l) => s + l.qty * 8, 0)

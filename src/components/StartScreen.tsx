@@ -1,3 +1,6 @@
+import { useRef, useState } from 'react'
+import { exportSave, importSave, resetProgress } from '../game/state'
+
 interface Props {
   touch: boolean
   locked: boolean
@@ -89,8 +92,9 @@ export default function StartScreen({ touch, locked, onStart }: Props) {
             {touch ? 'MULAI JUALAN!' : 'KLIK UNTUK MULAI JUALAN!'}
           </button>
           <p className="mt-2 text-center text-[10px] font-semibold text-[#26221c]/50">
-            Progres tersimpan di browser ini saja.
+            Progres tersimpan di perangkat ini saja.
           </p>
+          <SaveTools />
         </div>
       </div>
     </div>
@@ -104,6 +108,43 @@ function Key({ label, hint }: { label: string; hint: string }) {
         {label}
       </span>
       <span className="text-[11px] font-bold text-[#26221c]/70">{hint}</span>
+    </div>
+  )
+}
+
+function SaveTools() {
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [msg, setMsg] = useState('')
+  const btn = 'rounded border-2 border-[#26221c]/20 bg-white/60 px-2 py-1 text-[11px] font-black text-[#26221c]/70 hover:bg-white'
+  const doExport = () => {
+    const blob = new Blob([exportSave()], { type: 'application/json' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'warung24-save.json'
+    a.click()
+    URL.revokeObjectURL(a.href)
+    setMsg('Save diekspor.')
+  }
+  const doImport = async (f: File | undefined) => {
+    if (!f) return
+    setMsg(importSave(await f.text()) ? 'Save diimpor. Selamat jualan lagi!' : 'File save tidak valid.')
+  }
+  const doReset = () => {
+    if (window.confirm('Hapus progres dan mulai dari awal?')) {
+      resetProgress()
+      setMsg('Progres direset.')
+    }
+  }
+  return (
+    <div className="mt-2">
+      <div className="flex justify-center gap-1.5">
+        <button className={btn} onClick={doExport}>Ekspor Save</button>
+        <button className={btn} onClick={() => fileRef.current?.click()}>Impor Save</button>
+        <button className={btn} onClick={doReset}>Reset</button>
+        <input ref={fileRef} type="file" accept="application/json" className="hidden"
+          onChange={(e) => void doImport(e.target.files?.[0])} />
+      </div>
+      {msg && <p className="mt-1 text-center text-[11px] font-bold text-[#0f4d2e]">{msg}</p>}
     </div>
   )
 }
