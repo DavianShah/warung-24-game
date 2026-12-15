@@ -500,7 +500,7 @@ export class CustomerSystem {
     // without opening the counter panel.
     order.order.slice(0, 3).forEach((line, i) => {
       const p = PRODUCT_MAP[line.productId]
-      const name = (p?.brand ?? line.productId).split(' ')[0]
+      const name = p?.brand ?? line.productId // full brand, same as shelf/packaging
       const text = `${name} x${line.qty}`
       let size = 40
       ctx.font = `900 ${size}px sans-serif`

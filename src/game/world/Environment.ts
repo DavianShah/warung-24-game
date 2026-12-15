@@ -18,55 +18,6 @@ export const PEDESTRIAN_LANES: [number, number][][] = [
   [[-0.45, 6.95], [-0.45, 4.85]],
 ]
 
-/** Speech bubble sprite with wrapped Indonesian dialogue. */
-function talkBubble(): THREE.Sprite {
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 96
-  const tex = new THREE.CanvasTexture(canvas)
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }))
-  sprite.scale.set(1.15, 0.43, 1)
-  sprite.position.y = 2.05
-  sprite.visible = false
-  sprite.userData.setText = (text: string) => {
-    const g = canvas.getContext('2d')!
-    g.clearRect(0, 0, 256, 96)
-    g.fillStyle = '#f7f2e4'
-    g.strokeStyle = '#26221c'
-    g.lineWidth = 4
-    g.beginPath()
-    g.roundRect(4, 4, 248, 76, 14)
-    g.fill()
-    g.stroke()
-    g.beginPath()
-    g.moveTo(112, 78)
-    g.lineTo(128, 94)
-    g.lineTo(144, 78)
-    g.fillStyle = '#f7f2e4'
-    g.fill()
-    g.fillStyle = '#26221c'
-    g.font = 'bold 21px sans-serif'
-    g.textAlign = 'center'
-    const words = text.split(' ')
-    const lines: string[] = []
-    let line = ''
-    for (const w of words) {
-      if ((line + ' ' + w).trim().length > 22) { lines.push(line.trim()); line = w } else line += ' ' + w
-    }
-    lines.push(line.trim())
-    lines.slice(0, 2).forEach((l, i) => g.fillText(l, 128, 36 + i * 26))
-    tex.needsUpdate = true
-  }
-  return sprite
-}
-
-const DIALOGUE: Record<string, string[]> = {
-  'Bu Sari': ['Mas, kopinya kemarin enak!', 'Warungnya makin lengkap ya.', 'Titip salam buat kucingnya.'],
-  'Pak Dedi': ['Semangat jualannya, Mas!', 'Dulu saya juga mulai dari lapak.', 'Hujan-hujan enaknya mie rebus.'],
-  'Dik Rian': ['Bang, ada permen?', 'PR-ku susah banget...', 'Nanti sore main bola yuk!'],
-  'Bu Warteg': ['Makan dulu, Mas, biar kuat!', 'Nasi ramesnya baru matang.', 'Tetangga harus saling bantu.'],
-}
-
 export interface Environment {
   group: THREE.Group
   colliders: THREE.Box3[]
@@ -434,13 +385,15 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   // Houses across the road + beside the warung.
   const houseDefs: [number, number, number, string, string][] = [
     // >=1.5 gaps between far houses; >=2 gap shop-to-side-buildings.
-    [-13, 16.0, 5, '#e8c9a8', '#8a4a38'],
-    [-6.5, 16.2, 4.6, '#b8d4c8', '#2e6b5e'],
+    // Far facades aligned at z=14.6 (centre 16.1, depth 3), off far sidewalk.
+    [-13, 16.1, 5, '#e8c9a8', '#8a4a38'],
+    [-6.5, 16.1, 4.6, '#b8d4c8', '#2e6b5e'],
     [0, 16.1, 5, '#f2ddb8', '#a85a2e'],
-    [6.5, 16.2, 4.8, '#d8b8cc', '#7a3a5e'],
-    [13, 16.0, 5.2, '#bcd0e8', '#33507a'],
-    [-10.2, 3.1, 5, '#e8d8b0', '#6b5a2e'],
-    [7.4, 3.2, 5.2, '#c8e0d0', '#2e5e4a'],
+    [6.5, 16.1, 4.8, '#d8b8cc', '#7a3a5e'],
+    [13, 16.1, 5.2, '#bcd0e8', '#33507a'],
+    // Side facades aligned with shop front z=4.5, off near sidewalk (4.5-7.5).
+    [-10.2, 2.0, 5, '#e8d8b0', '#6b5a2e'],
+    [7.4, 1.9, 5.2, '#c8e0d0', '#2e5e4a'],
   ]
   houseDefs.forEach(([x, z, w, baseCol, trim], i) => {
     const ry = z > 10 ? Math.PI : x < 0 ? Math.PI / 2 : -Math.PI / 2
@@ -463,7 +416,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   const mTop = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.3, 8), plainMaterial('dome', 0x2e8a6b))
   mTop.position.set(3, 8.1, 0)
   mosque.add(mTop)
-  at(mosque, -16.5, 0, 16.4)
+  at(mosque, -16.5, 0, 16.6) // facade z=14.6, aligned with far houses
   group.add(mosque)
 
   // Warteg stall to the left: cart, tarp, banner sign, stools, steam pots.
@@ -505,12 +458,10 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   const cook = buildPerson(0xd9a441, 'Bu Warteg', 3)
   cook.group.position.set(0.5, 0, -0.85)
   warteg.add(cook.group)
-  const cookBubble = talkBubble()
-  cook.group.add(cookBubble)
-  at(warteg, -6.3, 0, 4.9) // edge -4.7: >2 gap from shop wall -2.64
+  at(warteg, -6.3, 0, 3.9) // front edge z~4.5 aligned with shop, off sidewalk // edge -4.7: >2 gap from shop wall -2.64
   warteg.rotation.y = 0.12
   group.add(warteg)
-  collider(colliders, -6.3, 4.9, 2.8, 1.6, 2.4)
+  collider(colliders, -6.3, 3.9, 2.8, 1.6, 2.4)
 
   // Trees, poles with sagging wires, street lamps.
   const lampLights: THREE.PointLight[] = []
@@ -561,7 +512,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
 
   // Parked motorcycles + a becak-ish cart + crates and gallons outside.
   const parked: [number, number, number, number][] = [
-    [4.5, 5.2, 0.4, 0x8a2c26], [5.3, 5.35, -0.2, 0x2e4a8a], [-3.4, 5.6, 0.9, 0x222226],
+    [4.5, 5.2, 0.4, 0x8a2c26], [5.3, 5.35, -0.2, 0x2e4a8a], [-4.4, 5.9, 0.15, 0x222226], // clear of warteg/chairs/wall
   ]
   for (const [x, z, ry, color] of parked) {
     const m = motorcycle(color)
@@ -609,14 +560,10 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
     { p: buildPerson(0x3a6fb4, 'Pak Dedi', 4), route: [[11, 12.7], [-11, 12.7]] as [number, number][], wp: 1, dir: 1, speed: 0.75, t: 2 },
     { p: buildPerson(0xd9a441, 'Dik Rian', 1), route: [[11, 6.95], [-11, 6.95]] as [number, number][], wp: 1, dir: 1, speed: 1.05, t: 4 },
   ]
-  const walkerNames = ['Bu Sari', 'Pak Dedi', 'Dik Rian']
-  const walkerBubbles = walkers.map((w, i) => {
+  for (const w of walkers) {
     w.p.group.position.set(w.route[0][0] + w.t * 3, 0, w.route[0][1])
     group.add(w.p.group)
-    const bubble = talkBubble()
-    w.p.group.add(bubble)
-    return { bubble, name: walkerNames[i], group: w.p.group }
-  })
+  }
 
   // Chickens pecking near the warteg.
   const chickens: THREE.Group[] = []
@@ -653,7 +600,7 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
   scene.add(group)
   let elapsed = 0
 
-  const update = (dt: number, hours: number, player?: { x: number; z: number }): number => {
+  const update = (dt: number, hours: number): number => {
     elapsed += dt
     const skyState = skyAt(hours)
     skyUniforms.top.value.copy(skyState.top)
@@ -738,24 +685,6 @@ export function buildEnvironment(scene: THREE.Scene): Environment {
       w.p.group.position.y = Math.abs(Math.sin(w.t * 7)) * 0.02
     }
     cook.update(dt, false)
-    // NPC talk: dialogue bubble when the player is near, rotating lines.
-    if (player) {
-      const talkers = [...walkerBubbles, { bubble: cookBubble, name: 'Bu Warteg', group: cook.group }]
-      for (const t of talkers) {
-        const wp = new THREE.Vector3()
-        t.group.getWorldPosition(wp)
-        const near = Math.hypot(wp.x - player.x, wp.z - player.z) < 2.4
-        t.bubble.visible = near
-        if (near) {
-          const lines = DIALOGUE[t.name]
-          const idx = Math.floor(elapsed / 5 + t.name.length) % lines.length
-          if (t.bubble.userData.line !== idx) {
-            t.bubble.userData.line = idx
-            ;(t.bubble.userData.setText as (s: string) => void)(lines[idx])
-          }
-        }
-      }
-    }
     chickens.forEach((c, i) => {
       c.rotation.y = Math.sin(elapsed * 0.7 + i * 2.1) * 1.2
       c.rotation.z = Math.max(0, Math.sin(elapsed * 3.2 + i * 1.7)) * 0.35

@@ -55,7 +55,7 @@ export class AudioSystem {
     this.started = true
 
     this.buildHum()
-    this.buildFan()
+    // Fan noise removed: read as looping plastic-bag rustle.
     this.buildStreet()
     this.buildRadio()
   }
@@ -92,25 +92,6 @@ export class AudioSystem {
     lfoGain.gain.value = 0.012
     lfo.connect(lfoGain).connect(out.gain)
     lfo.start()
-  }
-
-  /** Ceiling fan: band-passed noise with a gentle amplitude flutter. */
-  private buildFan(): void {
-    const ctx = this.ctx!
-    const out = this.layer('fan', 0.035)
-    const noise = this.noiseSource(4)
-    const bp = ctx.createBiquadFilter()
-    bp.type = 'bandpass'
-    bp.frequency.value = 420
-    bp.Q.value = 0.7
-    noise.connect(bp).connect(out)
-    noise.start()
-    const flutter = ctx.createOscillator()
-    flutter.frequency.value = 3.2
-    const flutterGain = ctx.createGain()
-    flutterGain.gain.value = 0.012
-    flutter.connect(flutterGain).connect(out.gain)
-    flutter.start()
   }
 
   /** Street: occasional motorbike passes and neighbour chatter. */
@@ -162,7 +143,7 @@ export class AudioSystem {
       }
     }
     this.timers.push(setInterval(motorbike, 19000))
-    this.timers.push(setInterval(chatter, 27000))
+    void chatter // neighbour chatter removed
   }
 
   /** Low-volume radio: a slow pentatonic melody, soft square wave. */
