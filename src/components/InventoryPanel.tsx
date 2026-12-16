@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { FIXTURE_MAP } from '../game/fixtures'
 import { PRODUCT_MAP, formatRupiah } from '../game/products'
 import { getState, putOnShelf, refillShelf, subscribe, takeFromShelf } from '../game/state'
+import { unlockedProducts } from '../game/stages'
 import {
   basketCount,
   canCarry,
@@ -65,7 +66,7 @@ export default function InventoryPanel({ fixtureId, onClose }: Props) {
             <span>Rak · Dibawa</span>
           </div>
           <ul className="space-y-1.5">
-            {fixture.products.map((pid) => {
+            {fixture.products.filter((pid) => unlockedProducts(state.stage).has(pid)).map((pid) => {
               const product = PRODUCT_MAP[pid]
               if (!product) return null
               const onShelf = shelf[pid] ?? 0

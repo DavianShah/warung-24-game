@@ -11,7 +11,8 @@
 import * as THREE from 'three'
 import { PRODUCT_MAP, PRODUCTS } from '../products'
 import type { CustomerOrder, OrderLine } from '../state'
-import { ensurePlayable, totalShelfStock } from '../state'
+import { ensurePlayable, getState, totalShelfStock } from '../state'
+import { unlockedProducts } from '../stages'
 import { bubbleTexture } from '../world/props'
 import { clothingTexture, faceTexture } from '../world/textures'
 import {
@@ -383,15 +384,23 @@ export class CustomerSystem {
     // Never ask for more than the shop can actually supply, or the order
     // would be impossible and the customer would cancel through no fault
     // of the player.
-    const available = PRODUCTS.filter((p) => totalShelfStock(p.id) > 0)
+    const unlocked = unlockedProducts(getState().stage)
+    const available = PRODUCTS.filter((p) => unlocked.has(p.id) && totalShelfStock(p.id) > 0)
     if (available.length === 0) return { order: [], total: 0 }
-    const lineCount = 1 + Math.floor(this.rand() * Math.min(3, available.length))
+    // Order size scales with stage (pacing retune): bigger shop, bigger
+    // belanjaan. Stage 0 avg ~5 items/customer so Gerobak lands ~30
+    // customers instead of ~55; costs unchanged.
+    const stage = getState().stage
+    const maxLines = Math.min(3, available.length)
+    const minLines = stage === 0 ? Math.min(2, maxLines) : maxLines
+    const lineCount = minLines + Math.floor(this.rand() * (maxLines - minLines + 1))
+    const maxQty = 3 // basket stack cap
     const picked = new Map<string, number>()
     for (let i = 0; i < lineCount; i++) {
       const p = available[Math.floor(this.rand() * available.length)]
-      const cap = Math.min(2, totalShelfStock(p.id) - (picked.get(p.id) ?? 0))
+      const cap = Math.min(maxQty, totalShelfStock(p.id) - (picked.get(p.id) ?? 0))
       if (cap <= 0) continue
-      const qty = 1 + Math.floor(this.rand() * cap)
+      const qty = Math.min(cap, 2 + Math.floor(this.rand() * 2)) // 2-3 per line
       picked.set(p.id, (picked.get(p.id) ?? 0) + qty)
     }
     if (picked.size === 0) return { order: [], total: 0 }

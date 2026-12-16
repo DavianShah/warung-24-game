@@ -172,7 +172,8 @@ function collider(list: THREE.Box3[], x: number, z: number, w: number, d: number
   )
 }
 
-export function buildShop(stock: Record<string, ShelfStock>): ShopResult {
+export function buildShop(stock: Record<string, ShelfStock>, stage = 3): ShopResult {
+  if (stage < 3) return buildStageShop(stock, stage)
   const group = new THREE.Group()
   const interactables: THREE.Object3D[] = []
   const colliders: THREE.Box3[] = []
@@ -1001,3 +1002,136 @@ function buildDisplayCounter(
   return group
 }
 
+
+/**
+ * Stages 0-2: Lapak Tikar -> Gerobak -> Kios Kecil. Same fixture ids
+ * (rak-makanan + kasir) so serving/panels/save work unchanged; the world
+ * grows around them. Front edge aligned z=4.5, customer spot unchanged.
+ */
+function buildStageShop(stock: Record<string, ShelfStock>, stage: number): ShopResult {
+  const group = new THREE.Group()
+  const interactables: THREE.Object3D[] = []
+  const colliders: THREE.Box3[] = []
+  const lights: THREE.Light[] = []
+  const animations: ShopResult['animations'] = []
+  const slots = new Map<string, ProductSlots>()
+  const syncStock = (next: Record<string, ShelfStock>): void => {
+    for (const [key, slot] of slots) {
+      const [fixtureId, productId] = key.split('::')
+      slot.sync(next[fixtureId]?.[productId] ?? 0)
+    }
+  }
+  const hemi = new THREE.HemisphereLight(0xf2f7e8, 0x6b5a44, 1.1)
+  group.add(hemi)
+  lights.push(hemi)
+  const lamp = new THREE.PointLight(0xffd9a8, 6, 8, 1.7)
+  at(lamp, 0, 2.2, 3.9)
+  group.add(lamp)
+  lights.push(lamp)
+
+  // Dagangan fixture: cardboard boxes (0), gerobak cart (1), kios shelf (2).
+  const dagangan = new THREE.Group()
+  const products = stage === 0
+    ? ['mie-instan', 'kopi-sachet', 'keripik']
+    : stage === 1
+      ? ['mie-instan', 'kopi-sachet', 'keripik', 'biskuit', 'sabun']
+      : ['mie-instan', 'kopi-sachet', 'keripik', 'biskuit', 'sabun']
+  if (stage === 0) {
+    const tikar = boxMesh(2.6, 0.03, 1.6, plainMaterial('tikar', 0xc93a2e))
+    at(tikar, -0.45, 0.02, 3.9)
+    group.add(tikar)
+    products.forEach((pid, i) => {
+      const box = boxMesh(0.62, 0.34, 0.5, cardboardMaterial())
+      at(box, -1.25 + i * 0.8, 0.19, 3.9)
+      dagangan.add(box)
+      const slot = makeSlots(dagangan, pid, 12, 4, 0.16, 0.16, 0.37, 'packet')
+      slot.mesh.position.set(-1.25 + i * 0.8, 0, 3.9)
+      slots.set(`rak-makanan::${pid}`, slot)
+    })
+  } else if (stage === 1) {
+    const cart = boxMesh(2.4, 0.85, 0.95, plainMaterial('gerobak', 0x1e7a4f))
+    at(cart, -0.45, 0.62, 3.95)
+    dagangan.add(cart)
+    const top = boxMesh(2.5, 0.06, 1.05, woodMaterial())
+    at(top, -0.45, 1.08, 3.95)
+    dagangan.add(top)
+    for (const sx of [-1, 1]) {
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.045, 8, 18), darkMetalMaterial())
+      wheel.position.set(-0.45 + sx * 0.95, 0.3, 4.35)
+      dagangan.add(wheel)
+    }
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 8), darkMetalMaterial())
+    pole.position.set(-0.45, 1.95, 3.8)
+    dagangan.add(pole)
+    const umbrella = new THREE.Mesh(new THREE.ConeGeometry(1.7, 0.5, 10), plainMaterial('payung', 0xf5b921))
+    umbrella.position.set(-0.45, 2.85, 3.8)
+    umbrella.castShadow = true
+    dagangan.add(umbrella)
+    products.forEach((pid, i) => {
+      const slot = makeSlots(dagangan, pid, 12, 3, 0.17, 0.2, 1.12, 'packet')
+      slot.mesh.position.set(-1.35 + i * 0.45, 0, 3.95)
+      slots.set(`rak-makanan::${pid}`, slot)
+    })
+  } else {
+    // Kios: back + side walls, roof slab, etalase counter, shelf inside.
+    const back = boxMesh(4.4, 2.6, 0.12, wallMaterial())
+    at(back, -0.45, 1.3, 2.2)
+    group.add(back)
+    for (const sx of [-1, 1]) {
+      const side = boxMesh(0.12, 2.6, 2.3, wallMaterial())
+      at(side, -0.45 + sx * 2.2, 1.3, 3.35)
+      group.add(side)
+      collider(colliders, -0.45 + sx * 2.2, 3.35, 0.24, 2.3)
+    }
+    collider(colliders, -0.45, 2.2, 4.4, 0.24)
+    const roof = boxMesh(4.8, 0.1, 2.8, plainMaterial('kios-roof', 0x2e7d5b))
+    at(roof, -0.45, 2.68, 3.35)
+    roof.rotation.x = 0.06
+    group.add(roof)
+    const sign = boxMesh(3.2, 0.55, 0.08, signTextureMaterial())
+    at(sign, -0.45, 2.95, 4.45)
+    group.add(sign)
+    const shelf = buildStockedShelf('rak-makanan', 2.6, 0.45, 1.9, 4, stock['rak-makanan'], slots)
+    at(shelf, -1.6, 0, 2.55)
+    dagangan.add(shelf)
+    const etalase = boxMesh(2.2, 1.0, 0.6, counterMaterial())
+    at(etalase, 0.35, 0.5, 4.15)
+    dagangan.add(etalase)
+    const glass = boxMesh(2.2, 0.45, 0.55, glassMaterial())
+    at(glass, 0.35, 1.22, 4.15)
+    dagangan.add(glass)
+  }
+  group.add(dagangan)
+  markInteractable(dagangan, {
+    id: 'rak-makanan', kind: 'shelf',
+    label: stage === 0 ? 'Kardus Dagangan' : stage === 1 ? 'Gerobak' : 'Rak Kios',
+  })
+  interactables.push(dagangan)
+  collider(colliders, -0.45, 3.95, 2.6, 1.0)
+
+  // Kasir: small table / counter end where checkout happens.
+  const kasir = new THREE.Group()
+  const meja = boxMesh(0.8, 0.75, 0.55, woodMaterial())
+  at(meja, 1.15, 0.38, 4.05)
+  kasir.add(meja)
+  const register = boxMesh(0.34, 0.22, 0.3, darkMetalMaterial())
+  at(register, 1.15, 0.87, 4.0)
+  kasir.add(register)
+  group.add(kasir)
+  markInteractable(kasir, { id: 'kasir', kind: 'counter', label: 'Meja Kasir' })
+  interactables.push(kasir)
+  collider(colliders, 1.15, 4.05, 0.85, 0.6)
+
+  const counterTray = new THREE.Group()
+  at(counterTray, 0.85, 0.78, 4.2)
+  group.add(counterTray)
+  const bellPivot = new THREE.Group()
+  at(bellPivot, 1.45, 0.8, 4.25)
+  group.add(bellPivot)
+
+  syncStock(stock)
+  group.traverse((obj) => {
+    if (obj.userData.hitbox) interactables.push(obj)
+  })
+  return { group, interactables, colliders, lights, animations, syncStock, bell: { mesh: bellPivot, rest: 0 }, counterTray }
+}
