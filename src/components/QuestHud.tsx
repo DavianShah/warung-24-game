@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getState, subscribe } from '../game/state'
+import { getState, saveNow, subscribe, update } from '../game/state'
+import { STAGES } from '../game/stages'
 import { MAIN_QUEST, advanceQuests, currentSideQuest } from '../game/quests'
 
 /** Objective line: current main quest + side quest, kertas-bon style. */
@@ -41,6 +42,37 @@ export default function QuestHud() {
       <div className="mt-1.5 rounded-md bg-[#26221c]/70 px-3 py-1.5 text-[11px] font-bold text-[#f7efd8] shadow">
         Sampingan: {quest.title} · {Math.min(progress, quest.target)}/{quest.target}
       </div>
+      <UpgradeButton />
     </div>
+  )
+}
+
+function UpgradeButton() {
+  const s = getState()
+  const next = STAGES[s.stage + 1]
+  if (!next || s.stage >= 3) return null
+  const afford = s.cash >= next.cost
+  const build = () => {
+    if (!afford) return
+    if (!window.confirm(`Bangun ${next.name} seharga Rp${next.cost.toLocaleString('id-ID')}?`)) return
+    update((d) => {
+      d.cash -= next.cost
+      d.stage += 1
+      d.player = { x: 0, z: 3.1, yaw: Math.PI, pitch: 0 }
+    })
+    saveNow()
+    window.location.reload() // rebuild world at the new stage
+  }
+  return (
+    <button
+      onClick={build}
+      disabled={!afford}
+      className={`pointer-events-auto mt-1.5 w-full rounded-md px-3 py-2 text-[12px] font-black shadow ${
+        afford ? 'bg-[#f5b921] text-[#26221c] hover:brightness-110' : 'bg-[#26221c]/50 text-[#f7efd8]/70'
+      }`}
+    >
+      Bangun {next.name} · Rp{next.cost.toLocaleString('id-ID')}
+      {!afford && ` (kurang Rp${(next.cost - s.cash).toLocaleString('id-ID')})`}
+    </button>
   )
 }

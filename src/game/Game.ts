@@ -123,7 +123,7 @@ export class Game {
     this.dither = new DitherPass(1, 1)
 
     const state = getState()
-    const shop = buildShop(state.fixtures)
+    const shop = buildShop(state.fixtures, state.stage)
     this.scene.add(shop.group)
     this.shopLights = shop.lights
     this.environment = buildEnvironment(this.scene)

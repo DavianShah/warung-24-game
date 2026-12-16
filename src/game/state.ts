@@ -79,15 +79,15 @@ export interface GameState {
   player: { x: number; z: number; yaw: number; pitch: number }
 }
 
-export const STARTING_CASH = 150000
+export const STARTING_CASH = 50000 // modal awal lapak
 
 function defaultState(): GameState {
   const fixtures: Record<string, ShelfStock> = {}
   for (const f of FIXTURES) {
     const stock: ShelfStock = {}
     for (const pid of f.products) {
-      // Start shelves ~2/3 full: the shop reads as stocked, restocking still matters.
-      stock[pid] = Math.floor((f.capacity * 5) / 6) // padat: shelves read full
+      // Starting from zero: only lapak products, a few units in cardboard boxes.
+      stock[pid] = ['mie-instan', 'kopi-sachet', 'keripik'].includes(pid) && f.id === 'rak-makanan' ? 6 : 0
     }
     fixtures[f.id] = stock
   }
@@ -97,14 +97,14 @@ function defaultState(): GameState {
     cash: STARTING_CASH,
     fixtures,
     sales: [],
-    stage: 3,
+    stage: 0,
     day: 1,
     owned: [],
     stats: { served: 0, earned: 0, restocked: 0, byProduct: {} },
     introSeen: false,
     questStep: 0,
     sideQuest: 0,
-    player: { x: 0, z: 0.6, yaw: 0, pitch: 0 },
+    player: { x: 0, z: 3.1, yaw: Math.PI, pitch: 0 }, // behind the lapak, facing street
   }
 }
 
@@ -121,7 +121,7 @@ function loadState(): GameState {
     const parsed = JSON.parse(raw) as Partial<GameState>
     // Migrator: v1 (and any older/unknown) saves keep cash/stock/sales/pose;
     // new v2 fields default. Never silently wipe a player's progress.
-    if (isFiniteNumber(parsed.stage)) base.stage = Math.max(0, Math.min(5, Math.floor(parsed.stage)))
+    base.stage = isFiniteNumber(parsed.stage) ? Math.max(0, Math.min(5, Math.floor(parsed.stage))) : 3
     if (isFiniteNumber(parsed.day)) base.day = Math.max(1, Math.floor(parsed.day))
     if (Array.isArray(parsed.owned)) base.owned = parsed.owned.filter((o) => typeof o === 'string')
     if (parsed.stats && isFiniteNumber(parsed.stats.served) && isFiniteNumber(parsed.stats.earned)) {

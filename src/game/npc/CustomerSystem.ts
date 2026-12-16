@@ -11,7 +11,8 @@
 import * as THREE from 'three'
 import { PRODUCT_MAP, PRODUCTS } from '../products'
 import type { CustomerOrder, OrderLine } from '../state'
-import { ensurePlayable, totalShelfStock } from '../state'
+import { ensurePlayable, getState, totalShelfStock } from '../state'
+import { unlockedProducts } from '../stages'
 import { bubbleTexture } from '../world/props'
 import { clothingTexture, faceTexture } from '../world/textures'
 import {
@@ -383,7 +384,8 @@ export class CustomerSystem {
     // Never ask for more than the shop can actually supply, or the order
     // would be impossible and the customer would cancel through no fault
     // of the player.
-    const available = PRODUCTS.filter((p) => totalShelfStock(p.id) > 0)
+    const unlocked = unlockedProducts(getState().stage)
+    const available = PRODUCTS.filter((p) => unlocked.has(p.id) && totalShelfStock(p.id) > 0)
     if (available.length === 0) return { order: [], total: 0 }
     const lineCount = 1 + Math.floor(this.rand() * Math.min(3, available.length))
     const picked = new Map<string, number>()
